@@ -99,8 +99,6 @@ const ProfilePanel = ({ vocabulary }: { vocabulary: string[] }) => {
     add,
     remove,
     reset,
-    pending,
-    applyRanking,
   } = useReader();
   const [draft, setDraft] = useState('');
   const max = Math.max(1, ...profile.map((k) => k.w));
@@ -121,13 +119,15 @@ const ProfilePanel = ({ vocabulary }: { vocabulary: string[] }) => {
     return (
       <div className="space-y-3 text-sm">
         <p className="text-base-content/80 leading-relaxed">
-          Personalization is <strong className="font-medium">off</strong>. If you turn it on, this
-          page learns keywords from the papers and projects you open, ranks them for you and, if you
-          like, hides what doesn't match.
+          Personalization is <strong className="font-medium">off</strong>. If
+          you turn it on, this page learns keywords from the papers and projects
+          you open, ranks them for you and, if you like, hides what doesn't
+          match.
         </p>
         <p className="text-base-content/60 leading-relaxed">
-          Your keywords are kept only in your browser's local storage. Nothing is sent to me or to
-          anyone else, and you can see, edit or delete them at any time. Turning it off deletes them.
+          Your keywords are kept only in your browser's local storage. Nothing
+          is sent to me or to anyone else, and you can see, edit or delete them
+          at any time. Turning it off deletes them.
         </p>
         <button
           type="button"
@@ -226,7 +226,8 @@ const ProfilePanel = ({ vocabulary }: { vocabulary: string[] }) => {
         <p className="text-base-content/70 leading-snug">
           Papers and projects are{' '}
           <strong className="font-medium">ranked</strong> by your keywords, with
-          one pick kept from outside them.
+          one pick kept from outside them. What you open while reading is folded
+          in when you pause, so nothing moves while you're about to click.
         </p>
         <Toggle
           on={filter}
@@ -234,16 +235,6 @@ const ProfilePanel = ({ vocabulary }: { vocabulary: string[] }) => {
           label="Also hide what doesn't match"
         />
       </div>
-
-      {pending && (
-        <button
-          type="button"
-          onClick={applyRanking}
-          className="btn-pill text-primary border-primary hover:bg-primary hover:text-base-100"
-        >
-          Apply new signals ↻
-        </button>
-      )}
 
       <p className="meta leading-relaxed">
         Built from what you open and type here; older signals fade by half every{' '}
@@ -261,7 +252,11 @@ const ProfilePanel = ({ vocabulary }: { vocabulary: string[] }) => {
           </>
         )}
         {' · '}
-        <button type="button" onClick={() => setEnabled(false)} className="hover:text-primary">
+        <button
+          type="button"
+          onClick={() => setEnabled(false)}
+          className="hover:text-primary"
+        >
           Turn off &amp; delete
         </button>
       </p>
@@ -278,8 +273,7 @@ export const FloatingReader = ({
 }: {
   vocabulary?: string[];
 }) => {
-  const { pending, enabled, profile, filter, panelOpen, setPanelOpen } =
-    useReader();
+  const { enabled, profile, filter, panelOpen, setPanelOpen } = useReader();
   const [pastMasthead, setPastMasthead] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -363,12 +357,6 @@ export const FloatingReader = ({
           ◐ {enabled ? 'For you' : 'Personalize'}
           {count > 0 ? ` · ${count}` : ''}
           {filter && count > 0 ? ' · filtered' : ''}
-          {pending && (
-            <span
-              title="New signals to apply"
-              className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-primary"
-            />
-          )}
         </button>
       </div>
     </div>

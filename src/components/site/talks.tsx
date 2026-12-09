@@ -1,7 +1,7 @@
 import { SanitizedTalk } from '../../interfaces/sanitized-config';
 import Section, { ExtLink } from './section';
 import { useState } from 'react';
-import { useFiltered, useReader } from '../../utils/reader';
+import { flow, useFiltered, useReader } from '../../utils/reader';
 import { FilterNote } from './reader-bar';
 
 const talkText = (t: SanitizedTalk) => `${t.title} ${t.description || ''}`;
@@ -19,7 +19,11 @@ const Talks = ({ talks }: { talks: SanitizedTalk[] }) => {
       />
       <ul className={depth === 'headline' ? 'space-y-3' : 'space-y-6'}>
         {filtered.list.map(({ item: t }) => (
-          <li key={t.title} onClickCapture={() => note(talkText(t))}>
+          <li
+            key={t.title}
+            {...flow('talk', t.title)}
+            onClickCapture={() => note(talkText(t))}
+          >
             <p className="meta">{t.date}</p>
             <h3 className="mt-1 font-serif text-xl font-medium text-base-content leading-snug">
               {t.link ? (

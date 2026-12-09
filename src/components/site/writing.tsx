@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { format } from 'date-fns';
 import { Article } from '../../interfaces/article';
 import Section, { TextButton } from './section';
-import { useFiltered, useReader } from '../../utils/reader';
+import { flow, useFiltered, useReader } from '../../utils/reader';
 import { FilterNote } from './reader-bar';
 
 const articleText = (a: Article) =>
@@ -53,7 +53,7 @@ const Writing = ({
           const internal = a.link.startsWith('#');
           const platform = platformOf(a);
           return (
-            <li key={a.link}>
+            <li key={a.link} {...flow('post', a.title)}>
               <a
                 href={a.link}
                 target={internal ? undefined : '_blank'}

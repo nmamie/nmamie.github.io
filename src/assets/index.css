@@ -260,7 +260,23 @@ main {
 .blog-prose h2 {
   counter-increment: post-section;
   scroll-margin-top: 6rem;
-  @apply mt-14 pt-5 border-t border-base-content/20 font-serif text-[1.7rem] sm:text-[1.9rem] font-medium leading-tight tracking-tight text-base-content;
+  @apply mt-14 pt-5 font-serif text-[1.7rem] sm:text-[1.9rem] font-medium leading-tight tracking-tight text-base-content;
+  /* the section rule, drawn in from the left when the reader reaches it */
+  background: linear-gradient(
+      color-mix(in oklab, var(--color-base-content) 22%, transparent),
+      color-mix(in oklab, var(--color-base-content) 22%, transparent)
+    )
+    top left / 0% 1px no-repeat;
+  transition: background-size 1.1s cubic-bezier(0.25, 1, 0.3, 1);
+}
+.blog-prose h2.is-drawn {
+  background-size: 100% 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-prose h2 {
+    background-size: 100% 1px;
+    transition: none;
+  }
 }
 .blog-prose h2::before {
   content: '§ ' counter(post-section, decimal-leading-zero);
@@ -316,6 +332,264 @@ main {
   @apply w-14 shrink-0 font-mono text-[0.68rem] uppercase tracking-[0.16em] text-base-content/55;
 }
 .blog-prose aside.resources a:hover span { @apply text-primary; }
+
+/* ---- Sidenotes: in the right margin on wide screens, tap to unfold inline otherwise ---- */
+.blog-prose .sn-ref {
+  @apply cursor-pointer select-none px-[0.12em] font-mono text-[0.6em] leading-none text-primary align-super transition-colors;
+}
+.blog-prose .sn-ref:hover { @apply text-base-content; }
+.blog-prose .sn-toggle { display: none; }
+.blog-prose .sidenote {
+  display: none;
+  @apply font-serif text-[0.95rem] leading-snug text-base-content/70;
+  hyphens: manual;
+  font-variant-numeric: lining-nums;
+}
+.blog-prose .sn-num { @apply mr-1 font-mono text-[0.7rem] text-primary; }
+.blog-prose .sn-toggle:checked + .sidenote {
+  display: block;
+  @apply my-3 border-l-2 border-primary/60 pl-4;
+  animation: sn-unfold 0.35s cubic-bezier(0.25, 1, 0.3, 1) both;
+}
+.blog-prose .sn-toggle:checked ~ .sn-ref,
+.blog-prose .sn-ref:has(+ .sn-toggle:checked) { @apply text-base-content; }
+@keyframes sn-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (min-width: 1280px) {
+  /* Tufte-style: floats past the column edge without narrowing the text */
+  .blog-prose .sidenote,
+  .blog-prose .sn-toggle:checked + .sidenote {
+    display: block;
+    float: right;
+    clear: right;
+    position: relative;
+    width: 10.5rem;
+    margin: 0.35rem -14rem 1.25rem 0;
+    padding: 0.4rem 0 0;
+    border-left: 0;
+    border-top: 1px solid color-mix(in oklab, var(--color-base-content) 18%, transparent);
+    animation: none;
+    @apply text-[0.84rem] leading-[1.45] text-base-content/60;
+    transition: color 0.25s, border-color 0.25s;
+  }
+  .blog-prose .sn-ref { cursor: default; }
+  /* marker and note light up together */
+  .blog-prose .sn-ref:hover + .sn-toggle + .sidenote,
+  .blog-prose .sidenote:hover {
+    @apply text-base-content/90;
+    border-top-color: var(--color-primary);
+  }
+  .blog-prose .sn-ref:has(+ .sn-toggle + .sidenote:hover) {
+    @apply text-base-content bg-primary/10;
+  }
+}
+
+/* ---- Provenance: published text / edits / the author's draft ---- */
+.pv-bar {
+  @apply mt-7 flex flex-col items-center gap-3;
+}
+.pv-label {
+  @apply font-mono text-[0.64rem] uppercase tracking-[0.18em] text-base-content/50;
+}
+.pv-stats {
+  @apply flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 font-mono text-[0.64rem] uppercase tracking-[0.12em] text-base-content/50;
+}
+.pv-key { @apply inline-block w-2.5 h-2.5 ml-2 first:ml-0 border border-base-content/50; }
+.pv-key-ai {
+  border-color: color-mix(in oklab, var(--color-secondary) 70%, transparent);
+  background: color-mix(in oklab, var(--color-secondary) 22%, transparent);
+}
+.pv-bar-compact { @apply items-start gap-2.5; }
+.pv-bar-compact .seg > button { @apply px-2; }
+.pv-bar-compact .pv-stats { @apply justify-start text-left leading-relaxed; }
+.pv-note {
+  @apply mb-8 border-l-2 border-primary/60 pl-4 font-serif italic text-[1.02rem] leading-snug text-base-content/65;
+}
+
+/* added words: a highlighter pass, in reading order */
+.blog-prose .pv-add {
+  text-decoration: none;
+  color: inherit;
+  background-image: linear-gradient(
+    color-mix(in oklab, var(--color-secondary) 14%, transparent),
+    color-mix(in oklab, var(--color-secondary) 14%, transparent)
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  animation: pv-mark 0.7s 0.15s cubic-bezier(0.25, 1, 0.3, 1) both;
+}
+@keyframes pv-mark {
+  from {
+    background-size: 0% 100%;
+  }
+}
+/* in the draft: phrases that made it into the post */
+.blog-prose .pv-used {
+  color: inherit;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--color-primary);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.blog-prose .pv-photo::after {
+  content: '\25A3  photo';
+  @apply mr-1 inline-block border border-base-content/25 px-1.5 font-mono text-[0.58rem] uppercase leading-[1.5] tracking-[0.14em] text-base-content/45 align-[0.15em];
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-prose .pv-add { animation: none; }
+}
+
+/* ---- "One story, four formats" figure ---- */
+.blog-prose figure.formats { @apply my-12; }
+.fx {
+  @apply border-y-2 border-base-content py-4 font-serif text-base leading-normal;
+  hyphens: manual;
+  font-variant-numeric: lining-nums;
+}
+.fx-bar { @apply mb-4 flex flex-wrap items-center justify-between gap-3; }
+.fx-tabs { @apply inline-flex border border-base-content; }
+.fx-tabs button {
+  @apply relative px-2.5 sm:px-3 py-1 font-mono text-[0.64rem] uppercase tracking-wider text-base-content/65 transition-colors hover:bg-base-200 hover:text-base-content;
+}
+.fx-tabs button + button { @apply border-l border-base-content; }
+.fx-tabs button[aria-selected='true'] { @apply bg-base-content text-base-100; }
+.fx-tab-progress {
+  @apply absolute inset-x-0 bottom-0 h-[2px] origin-left bg-primary;
+  animation: fx-progress linear both;
+}
+@keyframes fx-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.fx-profile { @apply font-mono text-[0.62rem] uppercase tracking-[0.12em] text-base-content/55; }
+.fx-profile span { @apply text-primary; }
+
+/* fixed stage: the frame changes shape inside it, the page around it never moves */
+.fx-stage {
+  @apply flex h-[21rem] items-center justify-center border border-base-content/15 bg-base-200/50 px-4;
+}
+.fx-frame {
+  @apply relative w-full overflow-hidden border border-base-content bg-base-100;
+  max-width: 26rem;
+  height: 13.5rem;
+  transition:
+    max-width 0.75s cubic-bezier(0.25, 1, 0.3, 1),
+    height 0.75s cubic-bezier(0.25, 1, 0.3, 1),
+    border-radius 0.75s cubic-bezier(0.25, 1, 0.3, 1),
+    background-color 0.5s ease;
+}
+.fx-frame[data-format='audio'] { max-width: 25rem; height: 8.75rem; }
+.fx-frame[data-format='video'] {
+  max-width: 10.5rem;
+  height: 18.5rem;
+  border-radius: 0.9rem;
+  background-color: #141414;
+}
+.fx-frame[data-format='chat'] { max-width: 21rem; height: 15.5rem; }
+.fx-content {
+  @apply absolute inset-0;
+  animation: fx-in 0.5s 0.3s ease-out both;
+}
+@keyframes fx-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fx-pop {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.fx-kicker { @apply font-mono text-[0.6rem] uppercase tracking-[0.16em] text-primary; }
+
+.fx-article { @apply p-4 sm:p-5; }
+.fx-headline { @apply mt-1 text-[1.25rem] font-medium leading-tight text-base-content; }
+.fx-lines { @apply mt-3 space-y-2; }
+.fx-lines span { @apply block h-[0.4rem] bg-base-content/10; }
+.fx-personal {
+  @apply mt-2.5 text-[0.92rem] leading-snug text-base-content;
+  background: color-mix(in oklab, var(--color-secondary) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-secondary);
+  padding: 0.15rem 0.4rem;
+}
+
+.fx-audio { @apply flex h-full flex-col justify-center gap-3 px-5; }
+.fx-audio-head { @apply flex items-center gap-3; }
+.fx-play { @apply grid h-9 w-9 shrink-0 place-items-center rounded-full bg-base-content text-[0.7rem] text-base-100; }
+.fx-audio-title { @apply truncate text-[1.02rem] text-base-content; }
+.fx-wave { @apply relative flex h-9 items-center gap-[3px]; }
+.fx-wave span {
+  @apply flex-1 bg-base-content/30;
+  animation: fx-wave 1.1s ease-in-out infinite alternate;
+}
+@keyframes fx-wave { from { transform: scaleY(0.35); } }
+.fx-playhead {
+  @apply absolute inset-y-0 w-px bg-primary;
+  animation: fx-playhead 5.2s linear both;
+}
+@keyframes fx-playhead {
+  from { left: 0; }
+  to { left: 100%; }
+}
+
+.fx-video { @apply relative h-full; }
+.fx-video-glow {
+  @apply absolute inset-0;
+  background:
+    radial-gradient(120% 60% at 30% 25%, color-mix(in oklab, var(--color-primary) 45%, transparent), transparent 60%),
+    radial-gradient(90% 50% at 80% 80%, rgba(255, 255, 255, 0.12), transparent 70%);
+  animation: fx-drift 6s ease-in-out infinite alternate;
+}
+@keyframes fx-drift { to { transform: scale(1.12) translate(4%, -3%); } }
+.fx-segments { @apply relative z-10 flex gap-1 p-2.5; }
+.fx-segments span { @apply h-[2px] flex-1 bg-white/30; }
+.fx-segments span:first-child {
+  @apply origin-left bg-white;
+  animation: fx-progress 5.2s linear both;
+}
+.fx-captions { @apply absolute inset-x-3 bottom-5 z-10 flex flex-col items-start gap-1; }
+.fx-captions span {
+  @apply bg-black/45 px-1.5 text-[1.02rem] font-semibold leading-tight text-white;
+  animation: fx-pop 0.4s ease-out both;
+}
+
+.fx-chat { @apply flex h-full flex-col gap-2.5 p-4 text-[0.88rem] leading-snug; }
+.fx-bubble { @apply max-w-[88%] px-3 py-2; animation: fx-pop 0.4s ease-out both; }
+.fx-me { @apply self-end bg-base-content text-base-100; }
+.fx-them { @apply border border-base-content/25 bg-base-200/70 text-base-content; }
+.fx-reply { @apply grid; }
+.fx-reply > * { grid-area: 1 / 1; align-self: start; justify-self: start; }
+.fx-typing {
+  @apply flex gap-1 border border-base-content/25 px-3 py-2.5;
+  animation: fx-typing 1.25s 0.5s both;
+}
+.fx-typing span {
+  @apply h-1.5 w-1.5 rounded-full bg-base-content/50;
+  animation: fx-dot 0.9s ease-in-out infinite;
+}
+.fx-typing span:nth-child(2) { animation-delay: 0.15s; }
+.fx-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes fx-typing {
+  0% { opacity: 0; }
+  20%, 85% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes fx-dot { 50% { transform: translateY(-3px); opacity: 0.4; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx *,
+  .fx-frame {
+    animation: none !important;
+    transition: none !important;
+  }
+  .fx-typing { display: none; }
+}
 
 /* ---- Post page chrome (broadsheet header, LessWrong-style margins) ---- */
 .post-masthead {
@@ -436,8 +710,62 @@ main {
   }
 }
 
-/* Liquid reflow between editions and rankings. */
+/*
+ * Liquid reflow between editions and rankings.
+ * Each block travels to its new place and its box grows or shrinks like a container being
+ * refilled: content is clipped to the moving box and pinned to its top, never stretched,
+ * so text doesn't double-expose or distort while the page settles.
+ */
 ::view-transition-group(*) {
-  animation-duration: 0.45s;
-  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.3, 1);
+}
+::view-transition-image-pair(*) {
+  overflow: clip;
+  isolation: isolate;
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  /* identical content adds up to full opacity, so blocks that only move never dim */
+  mix-blend-mode: plus-lighter;
+}
+/* a short, synchronized hand-over instead of a long double image */
+::view-transition-old(*) {
+  animation: vt-out 0.28s ease-in-out both;
+}
+::view-transition-new(*) {
+  animation: vt-in 0.28s ease-in-out both;
+}
+/* blocks that appear (e.g. the filter lets them back in) rise gently into the gap that opens */
+::view-transition-new(*):only-child {
+  animation: vt-rise 0.5s 0.12s cubic-bezier(0.25, 1, 0.3, 1) both;
+}
+::view-transition-old(*):only-child {
+  animation: vt-out 0.18s ease-in both;
+}
+/* whatever isn't a named block (nav, notes) simply settles quickly */
+::view-transition-old(root) {
+  animation: vt-out 0.2s ease-out both;
+}
+::view-transition-new(root) {
+  animation: vt-in 0.2s ease-out both;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }

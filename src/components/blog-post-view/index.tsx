@@ -1,4 +1,13 @@
-import { MouseEvent, RefObject, useEffect, useRef, useState } from 'react';
+import {
+  MouseEvent,
+  ReactElement,
+  RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import { PiArrowLeft } from 'react-icons/pi';
 import { LocalPost, localPosts } from '../../utils/local-posts';
@@ -6,6 +15,8 @@ import { SanitizedComments } from '../../interfaces/sanitized-config';
 import { useThread } from '../../utils/comments-api';
 import BlogComments from '../blog-comments';
 import ReactionBar from '../blog-comments/reactions';
+import { liquid } from '../../utils/reader';
+import FormatsFigure from './formats-figure';
 
 const AUTHOR = 'Noah Mamié';
 const MASTHEAD = 'The Mamié Dispatch';
@@ -65,6 +76,98 @@ const useReadingProgress = (ref: RefObject<HTMLElement | null>) => {
   return progress;
 };
 
+type ProvenanceView = 'published' | 'edits' | 'draft';
+const PROVENANCE_VIEWS: { id: ProvenanceView; label: string; short: string }[] =
+  [
+    { id: 'published', label: 'As published', short: 'Final' },
+    { id: 'edits', label: 'Edits', short: 'Edits' },
+    { id: 'draft', label: 'My draft', short: 'Draft' },
+  ];
+
+/** Switch between the published text, the marked-up edits and the author's own draft. */
+const ProvenanceBar = ({
+  post,
+  view,
+  onChange,
+  compact = false,
+}: {
+  post: LocalPost;
+  view: ProvenanceView;
+  onChange: (v: ProvenanceView) => void;
+  compact?: boolean;
+}) => {
+  const p = post.provenance;
+  if (!p) return null;
+  const total = p.kept + p.added;
+  const mine = Math.round((p.kept / Math.max(1, total)) * 100);
+  return (
+    <div className={compact ? 'pv-bar pv-bar-compact' : 'pv-bar'}>
+      {!compact && (
+        <p className="pv-label">Written with AI from my conference notes</p>
+      )}
+      <div className="seg" role="group" aria-label="Show the text">
+        {PROVENANCE_VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            aria-pressed={view === v.id}
+            onClick={() => onChange(v.id)}
+          >
+            {compact ? v.short : v.label}
+          </button>
+        ))}
+      </div>
+      <p className="pv-stats">
+        <span className="pv-key pv-key-mine" aria-hidden /> {mine}% in my own
+        words
+        <span className="pv-key pv-key-ai" aria-hidden /> {p.added} words added
+        {!compact && <> · {p.unused} words of notes not used</>}
+      </p>
+    </div>
+  );
+};
+
+/** Section rules draw in as the reader reaches them. */
+const useDrawnRules = (ref: RefObject<HTMLElement | null>, html: string) => {
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          e.target.classList.add('is-drawn');
+          io.unobserve(e.target);
+        }),
+      { rootMargin: '0px 0px -12% 0px' },
+    );
+    root.querySelectorAll('h2').forEach((h) => io.observe(h));
+    return () => io.disconnect();
+  }, [ref, html]);
+};
+
+/** Interactive figures embedded in the markdown as <div data-widget="...">. */
+const WIDGETS: Record<string, () => ReactElement> = {
+  formats: FormatsFigure,
+};
+const useWidgets = (ref: RefObject<HTMLElement | null>, html: string) => {
+  const [slots, setSlots] = useState<{ el: Element; name: string }[]>([]);
+  useEffect(() => {
+    const root = ref.current;
+    setSlots(
+      root
+        ? [...root.querySelectorAll('[data-widget]')]
+            .map((el) => ({ el, name: el.getAttribute('data-widget') || '' }))
+            .filter((s) => WIDGETS[s.name])
+        : [],
+    );
+  }, [ref, html]);
+  return slots.map(({ el, name }, i) => {
+    const Widget = WIDGETS[name];
+    return createPortal(<Widget />, el, `${name}-${i}`);
+  });
+};
+
 const BlogPostView = ({
   post,
   onBack,
@@ -94,6 +197,20 @@ const BlogPostView = ({
   const issue =
     [...localPosts].reverse().findIndex((p) => p.slug === post.slug) + 1;
   const activeIndex = post.headings.findIndex((h) => h.id === active);
+
+  const [view, setView] = useState<ProvenanceView>('published');
+  const changeView = (v: ProvenanceView) => liquid(() => setView(v));
+  const html =
+    post.provenance && view === 'edits'
+      ? post.provenance.changesHtml
+      : post.provenance && view === 'draft'
+        ? post.provenance.draftHtml
+        : post.html;
+  // a stable object: React re-applies innerHTML whenever this prop changes identity, which on
+  // every scroll-driven re-render would wipe embedded figures and opened sidenotes
+  const inner = useMemo(() => ({ __html: html }), [html]);
+  useDrawnRules(bodyRef, html);
+  const widgets = useWidgets(bodyRef, html);
 
   const jumpTo = (id: string) => (e: MouseEvent) => {
     e.preventDefault();
@@ -178,6 +295,8 @@ const BlogPostView = ({
             </>
           )}
         </div>
+
+        <ProvenanceBar post={post} view={view} onChange={changeView} />
       </header>
 
       {/* ---- Body: centered reading column, contents in the left margin ---- */}
@@ -220,16 +339,41 @@ const BlogPostView = ({
                   </li>
                 )}
               </ol>
+              {post.provenance && (
+                <div className="mt-8 pt-4 border-t border-base-content/15">
+                  <ProvenanceBar
+                    post={post}
+                    view={view}
+                    onChange={changeView}
+                    compact
+                  />
+                </div>
+              )}
             </div>
           )}
         </nav>
 
         <div className="max-w-[40rem] mx-auto lg:mx-0 w-full">
+          {view === 'edits' && (
+            <p className="pv-note">
+              Shaded words were written by AI; the rest are phrases from my own
+              notes.
+            </p>
+          )}
+          {view === 'draft' && (
+            <p className="pv-note">
+              My own notes from the conference, as I wrote them down: the
+              material this post was written from. Underlined phrases made it
+              into the post. Photos are not included.
+            </p>
+          )}
           <div
             ref={bodyRef}
             className="blog-prose"
-            dangerouslySetInnerHTML={{ __html: post.html }}
+            data-view={view}
+            dangerouslySetInnerHTML={inner}
           />
+          {widgets}
 
           {/* ---- Colophon ---- */}
           <footer className="post-colophon">

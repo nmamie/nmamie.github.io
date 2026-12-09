@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flow } from '../../utils/reader';
 
 /** Page section with a small-caps label, anchor id and a gentle fade-in on scroll. */
 const Section = ({
@@ -50,7 +51,10 @@ const Section = ({
       }`}
     >
       {title && (
-        <div className="flex items-baseline justify-between gap-4 mb-8 border-t-2 border-base-content pt-2.5">
+        <div
+          {...flow('sec', id)}
+          className="flex items-baseline justify-between gap-4 mb-8 border-t-2 border-base-content pt-2.5"
+        >
           <h2 className="section-label">{title}</h2>
           {action}
         </div>

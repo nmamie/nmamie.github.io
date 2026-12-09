@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { SanitizedExternalProject } from '../../interfaces/sanitized-config';
 import SwarmCard from '../swarm-card';
 import Section, { ExtLink } from './section';
-import { useRanked, useReader } from '../../utils/reader';
+import { flow, useRanked, useReader } from '../../utils/reader';
 import { FilterNote, RankNote } from './reader-bar';
 
 const projectText = (p: SanitizedExternalProject) =>
@@ -26,12 +26,7 @@ const Projects = ({ projects }: { projects: SanitizedExternalProject[] }) => {
             key={p.title}
             href={p.link}
             onClick={() => note(projectText(p), p.tags)}
-            style={{
-              viewTransitionName: `proj-${p.title
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/-$/, '')}`,
-            }}
+            {...flow('proj', p.title)}
             className={`hover-card group block ${headline ? 'p-3' : 'p-3 pb-5'}`}
           >
             {kind && (
@@ -90,7 +85,7 @@ const Projects = ({ projects }: { projects: SanitizedExternalProject[] }) => {
       </div>
 
       {!headline && (
-        <div className="mt-14 hover-card p-5 sm:p-6">
+        <div {...flow('swarm', 'card')} className="mt-14 hover-card p-5 sm:p-6">
           <p className="meta uppercase">Personal interest · interactive</p>
           <h3 className="mt-1 font-serif text-xl font-medium text-base-content">
             Try it: a swarm in your browser

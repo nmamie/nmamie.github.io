@@ -3,6 +3,7 @@ import {
   ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -13,7 +14,8 @@ import { flushSync } from 'react-dom';
  * - depth: how much of every item is shown (headline / brief / full)
  * - profile: keywords learned from what the visitor opens or types, visible and
  *   editable, stored only in this browser. Off until the visitor opts in. It either re-ranks or filters content.
- *   Ranking changes are applied explicitly so content never jumps under the cursor.
+ *   Keywords typed in apply at once; signals learned while reading apply at the next pause, and
+ *   every change reflows around what the visitor is looking at, so nothing jumps under the cursor.
  */
 
 export type Depth = 'headline' | 'brief' | 'full';
@@ -200,18 +202,111 @@ const save = (key: string, value: unknown) => {
   }
 };
 
+/* ---------- liquid reflow ---------- */
+
+/**
+ * Props for a block that takes part in the reflow: it gets its own view-transition name, so it
+ * moves to its new place instead of cross-fading, and it can serve as the scroll anchor.
+ */
+export const flow = (prefix: string, key: string) => ({
+  'data-flow': '',
+  style: {
+    viewTransitionName: `${prefix}-${
+      key
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 60) || 'x'
+    }`,
+  },
+});
+
+/** Last known pointer position, so the block under the cursor can be held in place. */
+let pointer: { x: number; y: number } | null = null;
+if (typeof window !== 'undefined')
+  window.addEventListener(
+    'pointermove',
+    (e) => (pointer = { x: e.clientX, y: e.clientY }),
+    { passive: true },
+  );
+
+/** What the visitor is looking at: the block under the cursor, else the first one in view. */
+const anchorCandidates = (): HTMLElement[] => {
+  const hovered =
+    pointer &&
+    document
+      .elementFromPoint(pointer.x, pointer.y)
+      ?.closest<HTMLElement>('[data-flow]');
+  const firstVisible = [
+    ...document.querySelectorAll<HTMLElement>('[data-flow]'),
+  ].find((el) => {
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+  });
+  const own = [hovered, firstVisible].filter(Boolean) as HTMLElement[];
+  // if the anchor itself is filtered out, its section still holds the view steady
+  const sections = own
+    .map((el) => el.closest<HTMLElement>('section'))
+    .filter(Boolean) as HTMLElement[];
+  return [...own, ...sections];
+};
+
+/** Apply an update without moving what the visitor is looking at: the rest reflows around it. */
+const anchored = (update: () => void) => {
+  const before = anchorCandidates().map(
+    (el) => [el, el.getBoundingClientRect().top] as const,
+  );
+  flushSync(update);
+  const hit = before.find(([el]) => el.isConnected);
+  if (!hit) return;
+  const dy = hit[0].getBoundingClientRect().top - hit[1];
+  if (Math.abs(dy) > 1) window.scrollBy({ top: dy, behavior: 'instant' });
+};
+
+/** Let motion settle from the top of the viewport down, the way a liquid finds its level. */
+const FLOW_SPREAD_MS = 110;
+const stagger = () => {
+  const h = window.innerHeight;
+  const delays = new Map<string, number>();
+  document.querySelectorAll<HTMLElement>('[data-flow]').forEach((el) => {
+    const name = el.style.viewTransitionName;
+    if (!name) return;
+    const top = el.getBoundingClientRect().top;
+    delays.set(name, Math.min(1, Math.max(0, top / h)) * FLOW_SPREAD_MS);
+  });
+  document.getAnimations().forEach((a) => {
+    const fx = a.effect;
+    const pseudo = fx instanceof KeyframeEffect ? fx.pseudoElement : null;
+    const name = pseudo?.startsWith('::view-transition')
+      ? /\(([^)]+)\)/.exec(pseudo)?.[1]
+      : undefined;
+    const delay = name ? delays.get(name) : undefined;
+    if (fx && delay) fx.updateTiming({ delay, fill: 'both' });
+  });
+};
+
 /** Animate a state change with the View Transitions API where available. */
 export const liquid = (update: () => void) => {
   const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => unknown;
+    startViewTransition?: (cb: () => void) => { ready: Promise<void> };
   };
   const reduced = window.matchMedia?.(
     '(prefers-reduced-motion: reduce)',
   ).matches;
   if (doc.startViewTransition && !reduced)
-    doc.startViewTransition(() => flushSync(update));
-  else update();
+    doc
+      .startViewTransition(() => anchored(update))
+      .ready.then(stagger)
+      .catch(() => {
+        /* transition skipped */
+      });
+  else anchored(update);
 };
+
+/** Quiet time (no scrolling or pointer movement) before learned signals reflow the page. */
+const SETTLE_MS = 1400;
+/** After returning to the tab (e.g. from a paper opened in a new one), reflow almost at once. */
+const RETURN_MS = 450;
 
 /* ---------- context ---------- */
 
@@ -230,13 +325,13 @@ type ReaderCtx = {
   profile: Keyword[];
   /** profile the current ranking / filter is based on */
   applied: Keyword[];
+  /** learned signals waiting for a pause before they reflow the page */
   pending: boolean;
   /** record a visit: curated themes found in `text`, plus the item's own keywords */
   note: (text: string, keywords?: string[]) => void;
   add: (label: string) => void;
   remove: (key: string) => void;
   reset: () => void;
-  applyRanking: () => void;
 };
 
 const Ctx = createContext<ReaderCtx | null>(null);
@@ -268,10 +363,41 @@ export const ReaderProvider = ({ children }: { children: ReactNode }) => {
     else setStored(next);
   }, []);
 
+  const pending =
+    enabled && JSON.stringify(stored) !== JSON.stringify(appliedStored);
+
+  // Learned signals apply on their own, but only at a pause: never mid-scroll, never while
+  // the pointer is moving towards something, never while the tab is in the background.
+  useEffect(() => {
+    if (!pending) return;
+    let timer: number | undefined;
+    const apply = () => {
+      if (document.hidden) return; // picked up again on return
+      liquid(() => setAppliedStored(stored));
+    };
+    const arm = (ms = SETTLE_MS) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(apply, ms);
+    };
+    const onActivity = () => arm();
+    const onVisible = () => !document.hidden && arm(RETURN_MS);
+    const opts = { passive: true } as const;
+    window.addEventListener('scroll', onActivity, opts);
+    window.addEventListener('pointermove', onActivity, opts);
+    window.addEventListener('keydown', onActivity, opts);
+    document.addEventListener('visibilitychange', onVisible);
+    arm();
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', onActivity);
+      window.removeEventListener('pointermove', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [pending, stored]);
+
   const value = useMemo<ReaderCtx>(() => {
     const now = Date.now();
-    const pending =
-      enabled && JSON.stringify(stored) !== JSON.stringify(appliedStored);
     return {
       depth,
       setDepth: (d) => {
@@ -333,9 +459,17 @@ export const ReaderProvider = ({ children }: { children: ReactNode }) => {
         commit(next, true);
       },
       reset: () => commit({}, true),
-      applyRanking: () => liquid(() => setAppliedStored(stored)),
     };
-  }, [depth, filter, panelOpen, enabled, stored, appliedStored, commit]);
+  }, [
+    depth,
+    filter,
+    panelOpen,
+    enabled,
+    stored,
+    appliedStored,
+    pending,
+    commit,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

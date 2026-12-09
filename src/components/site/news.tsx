@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SanitizedNews } from '../../interfaces/sanitized-config';
 import Section, { ExtLink, TextButton } from './section';
-import { useFiltered, useReader } from '../../utils/reader';
+import { flow, useFiltered, useReader } from '../../utils/reader';
 import { FilterNote } from './reader-bar';
 
 const newsText = (n: SanitizedNews) => `${n.title} ${n.description || ''}`;
@@ -43,6 +43,7 @@ const News = ({
         {shown.map((n, i) => (
           <li
             key={n.title}
+            {...flow('news', n.title)}
             onClickCapture={() => note(newsText(n))}
             className="group grid sm:grid-cols-[120px_28px_1fr] gap-x-3 gap-y-1"
           >

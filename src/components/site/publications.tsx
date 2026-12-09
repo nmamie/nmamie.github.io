@@ -3,7 +3,7 @@ import { HiOutlineCheck, HiOutlineClipboardDocument } from 'react-icons/hi2';
 import { SanitizedPublication } from '../../interfaces/sanitized-config';
 import { useLiveCitations } from '../../utils/useLiveCitations';
 import Section, { ExtLink } from './section';
-import { Ranked, useRanked, useReader } from '../../utils/reader';
+import { flow, Ranked, useRanked, useReader } from '../../utils/reader';
 import { FilterNote, RankNote } from './reader-bar';
 
 export const pubText = (p: SanitizedPublication) =>
@@ -76,9 +76,7 @@ const PublicationItem = ({
   return (
     <article
       id={`pub-${slug}`}
-      style={{
-        viewTransitionName: `pub-${slug.replace(/-+/g, '-').replace(/-$/, '')}`,
-      }}
+      {...flow('pub', pub.title)}
       onClickCapture={() => note(pubText(pub), pub.topics)}
       className={`grid gap-5 sm:gap-7 scroll-mt-24 ${headline ? '' : 'sm:grid-cols-[180px_1fr]'}`}
     >
