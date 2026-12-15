@@ -12,9 +12,15 @@ import {
 } from '../interfaces/sanitized-config';
 
 export const isDarkishTheme = (appliedTheme: string): boolean => {
-  return ['dark', 'scholar-dark', 'halloween', 'forest', 'black', 'luxury', 'dracula'].includes(
-    appliedTheme,
-  );
+  return [
+    'dark',
+    'scholar-dark',
+    'halloween',
+    'forest',
+    'black',
+    'luxury',
+    'dracula',
+  ].includes(appliedTheme);
 };
 
 type EventParams = {
@@ -55,12 +61,18 @@ export const getSanitizedConfig = (
         external: {
           header: config?.projects?.external?.header || 'My Projects',
           projects:
-            config?.projects?.external?.projects?.map((item: any) => ({
-              ...item,
-              imageUrl: item.imageUrl || item.imageURL || '',
-              tags: item.tags || [],
-              platforms: item.platforms || [],
-            })) || [],
+            config?.projects?.external?.projects?.map(
+              (
+                item: NonNullable<ExternalProjects['projects']>[number] & {
+                  imageURL?: string;
+                },
+              ) => ({
+                ...item,
+                imageUrl: item.imageUrl || item.imageURL || '',
+                tags: item.tags || [],
+                platforms: item.platforms || [],
+              }),
+            ) || [],
         },
       },
       seo: {
@@ -136,22 +148,25 @@ export const getSanitizedConfig = (
             citations: (() => {
               const configCount = item.citations ?? 0;
               if (item.googleScholarLink) {
-                const match = /citation_for_view=[^:]+:([a-zA-Z0-9_-]+)/.exec(item.googleScholarLink);
-                if (match && citationsData && (citationsData as any)[match[1]] !== undefined) {
-                  return Math.max(configCount, (citationsData as any)[match[1]]);
+                const match = /citation_for_view=[^:]+:([a-zA-Z0-9_-]+)/.exec(
+                  item.googleScholarLink,
+                );
+                const cached = match
+                  ? (citationsData as Record<string, unknown>)[match[1]]
+                  : undefined;
+                if (typeof cached === 'number') {
+                  return Math.max(configCount, cached);
                 }
               }
               return configCount;
             })(),
           })) || [],
-      news:
-        config?.news?.filter((item) => item.title && item.date) || [],
+      news: config?.news?.filter((item) => item.title && item.date) || [],
       teaching:
         config?.teaching?.filter(
           (t) => t.course || t.role || t.institution || t.year,
         ) || [],
-      talks:
-        config?.talks?.filter((t) => t.title && t.date) || [],
+      talks: config?.talks?.filter((t) => t.title && t.date) || [],
       researchInterests: config?.researchInterests || [],
       enableSwarmDemo: config?.enableSwarmDemo ?? false,
       googleAnalytics: {

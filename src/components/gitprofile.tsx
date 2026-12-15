@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   HiOutlineBars3,
   HiOutlineMoon,
@@ -16,8 +16,8 @@ import {
 import { SanitizedConfig } from '../interfaces/sanitized-config';
 import { LOCAL_STORAGE_KEY_NAME } from '../constants';
 import ErrorPage from './error-page';
-import BlogPostView from './blog-post-view';
-import { findLocalPost } from '../utils/local-posts';
+import { findLocalPost, postPath } from '../utils/local-posts';
+import { NAVIGATE_EVENT, navigate } from '../utils/navigate';
 import { useArticles } from '../utils/useArticles';
 import Intro from './site/intro';
 import ResearchOverview from './site/research-overview';
@@ -32,14 +32,17 @@ import LogoMark from './site/logo-mark';
 import { FloatingReader } from './site/reader-bar';
 import { ReaderProvider } from '../utils/reader';
 
-/** Mirror the open post into ?post=<slug> so it survives redirects that drop the hash (giscus sign-in). */
-const syncPostQuery = (slug: string | null) => {
-  const url = new URL(window.location.href);
-  if (slug) url.searchParams.set('post', slug);
-  else url.searchParams.delete('post');
-  if (url.href !== window.location.href)
-    window.history.replaceState(null, '', url.href);
+/** The native post the URL shows: /blog/<slug>/, or the older #blog/<slug> and ?post=<slug>. */
+const postSlugFromUrl = () => {
+  const fromPath = /^\/blog\/([^/]+)\/?$/.exec(window.location.pathname)?.[1];
+  const [section, fromHash] = window.location.hash.replace(/^#/, '').split('/');
+  const fromQuery = new URLSearchParams(window.location.search).get('post');
+  const slug = fromPath || (section === 'blog' && fromHash) || fromQuery || '';
+  return slug && findLocalPost(slug) ? slug : null;
 };
+
+// The post view (Markdown renderer, comments) loads only when a post is opened.
+const BlogPostView = lazy(() => import('./blog-post-view'));
 
 const scrollToSection = (id: string, smooth = true) => {
   const el = document.getElementById(id);
@@ -88,39 +91,37 @@ const GitProfile = ({ config }: { config: Config }) => {
     }
   };
 
-  // Hash routing: #<section> scrolls; #blog/<slug> opens a native post.
+  // Routing: /blog/<slug>/ opens a native post; /#<section> scrolls the home page.
   useEffect(() => {
-    const postParam = new URLSearchParams(window.location.search).get('post');
-    if (
-      postParam &&
-      findLocalPost(postParam) &&
-      !window.location.hash.startsWith('#blog/')
-    ) {
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}#blog/${postParam}`,
-      );
-    }
-
     const route = (initial: boolean) => {
-      const [section, slug] = window.location.hash.replace(/^#/, '').split('/');
-      const openSlug =
-        section === 'blog' && slug && findLocalPost(slug) ? slug : null;
-      setOpenPostSlug(openSlug);
-      syncPostQuery(openSlug);
-      if (openSlug) {
+      const slug = postSlugFromUrl();
+      // old #blog/<slug> and ?post=<slug> links move to the post's own page
+      if (slug && window.location.pathname !== postPath(slug))
+        window.history.replaceState(null, '', postPath(slug));
+      else if (!slug && window.location.pathname.startsWith('/blog/'))
+        window.history.replaceState(null, '', `/${window.location.hash}`);
+      setOpenPostSlug(slug);
+      if (slug) {
         window.scrollTo({ top: 0 });
-      } else if (section) {
-        // wait for the sections to render after leaving a post
-        requestAnimationFrame(() => scrollToSection(section, !initial));
+        return;
       }
+      const section = window.location.hash.replace(/^#/, '');
+      // wait for the sections to render after leaving a post
+      if (section)
+        requestAnimationFrame(() => scrollToSection(section, !initial));
+      else if (!initial) window.scrollTo({ top: 0 });
     };
 
     route(true);
-    const onHash = () => route(false);
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    const onChange = () => route(false);
+    window.addEventListener('popstate', onChange);
+    window.addEventListener('hashchange', onChange);
+    window.addEventListener(NAVIGATE_EVENT, onChange);
+    return () => {
+      window.removeEventListener('popstate', onChange);
+      window.removeEventListener('hashchange', onChange);
+      window.removeEventListener(NAVIGATE_EVENT, onChange);
+    };
   }, []);
 
   // Scroll-spy for the nav.
@@ -152,7 +153,7 @@ const GitProfile = ({ config }: { config: Config }) => {
     (id: string) => {
       setMenuOpen(false);
       if (openPostSlug) {
-        window.location.hash = id; // route() closes the post and scrolls
+        navigate(`/#${id}`); // route() closes the post and scrolls
         return;
       }
       window.history.pushState(null, '', `#${id}`);
@@ -203,11 +204,11 @@ const GitProfile = ({ config }: { config: Config }) => {
         <header className="sticky top-0 z-30 bg-base-100/85 backdrop-blur-md border-b border-base-300">
           <div className="max-w-4xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
             <a
-              href="#about"
+              href="/"
               onClick={(e) => {
                 e.preventDefault();
                 if (openPostSlug) {
-                  window.location.hash = 'about';
+                  navigate('/#about');
                 } else {
                   window.history.pushState(null, '', window.location.pathname);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -224,7 +225,7 @@ const GitProfile = ({ config }: { config: Config }) => {
               {nav.map((n) => (
                 <a
                   key={n.id}
-                  href={`#${n.id}`}
+                  href={`/#${n.id}`}
                   onClick={(e) => {
                     e.preventDefault();
                     goTo(n.id);
@@ -275,7 +276,7 @@ const GitProfile = ({ config }: { config: Config }) => {
               {nav.map((n) => (
                 <a
                   key={n.id}
-                  href={`#${n.id}`}
+                  href={`/#${n.id}`}
                   onClick={(e) => {
                     e.preventDefault();
                     goTo(n.id);
@@ -294,14 +295,14 @@ const GitProfile = ({ config }: { config: Config }) => {
         >
           {openPost ? (
             <div className="py-10">
-              <BlogPostView
-                post={openPost}
-                onBack={() => {
-                  window.location.hash = 'blog';
-                }}
-                comments={cfg.comments}
-                theme={theme}
-              />
+              <Suspense fallback={<div className="min-h-[60vh]" />}>
+                <BlogPostView
+                  post={openPost}
+                  onBack={() => navigate('/#blog')}
+                  comments={cfg.comments}
+                  theme={theme}
+                />
+              </Suspense>
             </div>
           ) : (
             <>

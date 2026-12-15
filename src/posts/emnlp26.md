@@ -16,7 +16,7 @@ We presented a poster[^blackbox] on using natural language user profiles to make
 
 <figure class="poster">
   <a href="/papers/EMNLP_BlackBox_Poster_UZH.pdf" target="_blank" rel="noopener">
-    <img src="/img/emnlp26-poster.jpg" alt="Poster: Reproducing Transparent and Scrutable Recommendations — Exploring Open-Weight Models via Natural-Language User Profiles" loading="lazy" />
+    <img src="/img/emnlp26-poster.webp" width="1200" height="1696" alt="Poster: Reproducing Transparent and Scrutable Recommendations — Exploring Open-Weight Models via Natural-Language User Profiles" loading="lazy" />
   </a>
   <figcaption>Our BlackboxNLP poster at EMNLP 2026: <em>Reproducing Transparent and Scrutable Recommendations: Exploring Open-Weight Models via Natural-Language User Profiles</em> (Noah Mamié &amp; Laurin van den Bergh). Click to open the full-resolution PDF.</figcaption>
 </figure>

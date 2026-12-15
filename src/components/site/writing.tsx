@@ -4,6 +4,7 @@ import { Article } from '../../interfaces/article';
 import Section, { TextButton } from './section';
 import { flow, useFiltered, useReader } from '../../utils/reader';
 import { FilterNote } from './reader-bar';
+import { navigateOnClick } from '../../utils/navigate';
 
 const articleText = (a: Article) =>
   `${a.title} ${a.description} ${a.categories.join(' ')}`;
@@ -50,7 +51,7 @@ const Writing = ({
       />
       <ul className={headline ? 'space-y-2' : 'space-y-4'}>
         {shown.map((a) => {
-          const internal = a.link.startsWith('#');
+          const internal = a.link.startsWith('/');
           const platform = platformOf(a);
           return (
             <li key={a.link} {...flow('post', a.title)}>
@@ -58,7 +59,10 @@ const Writing = ({
                 href={a.link}
                 target={internal ? undefined : '_blank'}
                 rel={internal ? undefined : 'noreferrer'}
-                onClick={() => note(articleText(a))}
+                onClick={(e) => {
+                  note(articleText(a));
+                  if (internal) navigateOnClick(a.link)(e);
+                }}
                 className={`hover-card group grid grid-cols-[1fr_auto] gap-6 items-start ${
                   headline ? 'px-4 py-3' : 'p-4 sm:p-5'
                 }`}

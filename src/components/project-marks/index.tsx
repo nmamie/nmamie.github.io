@@ -67,13 +67,66 @@ export const HiveMindMark: React.FC = () => {
         <circle cx="16" cy="31" r="2" className="fill-primary" />
         <circle cx="4" cy="24" r="2" className="fill-amber-500" />
         <circle cx="4" cy="10" r="2" className="fill-primary" />
-        <circle cx="16" cy="17" r="3.5" className="fill-amber-400 group-hover:scale-125 transition-transform" />
-        <line x1="16" y1="17" x2="16" y2="3" stroke="currentColor" strokeWidth="0.8" className="text-base-content/30" />
-        <line x1="16" y1="17" x2="28" y2="10" stroke="currentColor" strokeWidth="0.8" className="text-base-content/30" />
-        <line x1="16" y1="17" x2="28" y2="24" stroke="currentColor" strokeWidth="0.8" className="text-base-content/30" />
-        <line x1="16" y1="17" x2="16" y2="31" stroke="currentColor" strokeWidth="0.8" className="text-base-content/30" />
-        <line x1="16" y1="17" x2="4" y2="24" stroke="currentColor" strokeWidth="0.8" className="text-base-content/30" />
-        <line x1="16" y1="17" x2="4" y2="10" stroke="currentColor" strokeWidth="0.8" className="text-base-content/30" />
+        <circle
+          cx="16"
+          cy="17"
+          r="3.5"
+          className="fill-amber-400 group-hover:scale-125 transition-transform"
+        />
+        <line
+          x1="16"
+          y1="17"
+          x2="16"
+          y2="3"
+          stroke="currentColor"
+          strokeWidth="0.8"
+          className="text-base-content/30"
+        />
+        <line
+          x1="16"
+          y1="17"
+          x2="28"
+          y2="10"
+          stroke="currentColor"
+          strokeWidth="0.8"
+          className="text-base-content/30"
+        />
+        <line
+          x1="16"
+          y1="17"
+          x2="28"
+          y2="24"
+          stroke="currentColor"
+          strokeWidth="0.8"
+          className="text-base-content/30"
+        />
+        <line
+          x1="16"
+          y1="17"
+          x2="16"
+          y2="31"
+          stroke="currentColor"
+          strokeWidth="0.8"
+          className="text-base-content/30"
+        />
+        <line
+          x1="16"
+          y1="17"
+          x2="4"
+          y2="24"
+          stroke="currentColor"
+          strokeWidth="0.8"
+          className="text-base-content/30"
+        />
+        <line
+          x1="16"
+          y1="17"
+          x2="4"
+          y2="10"
+          stroke="currentColor"
+          strokeWidth="0.8"
+          className="text-base-content/30"
+        />
       </svg>
     </div>
   );
@@ -103,12 +156,35 @@ export const RLAtariMark: React.FC = () => {
       title="RLatari - Deep Reinforcement Learning"
     >
       <svg className="w-9 h-9" viewBox="0 0 32 32" fill="none">
-        <rect x="3" y="4" width="26" height="24" rx="3" stroke="#22c55e" strokeWidth="1" opacity="0.6" />
+        <rect
+          x="3"
+          y="4"
+          width="26"
+          height="24"
+          rx="3"
+          stroke="#22c55e"
+          strokeWidth="1"
+          opacity="0.6"
+        />
         <line x1="6" y1="8" x2="12" y2="8" stroke="#ef4444" strokeWidth="2" />
         <line x1="13" y1="8" x2="19" y2="8" stroke="#f59e0b" strokeWidth="2" />
         <line x1="20" y1="8" x2="26" y2="8" stroke="#3b82f6" strokeWidth="2" />
-        <circle cx={state.ballX} cy={state.ballY} r="2" fill="#eab308" className="transition-all duration-200" />
-        <rect x={state.paddleX} y="24" width="8" height="2" rx="1" fill="#22c55e" className="transition-all duration-200" />
+        <circle
+          cx={state.ballX}
+          cy={state.ballY}
+          r="2"
+          fill="#eab308"
+          className="transition-all duration-200"
+        />
+        <rect
+          x={state.paddleX}
+          y="24"
+          width="8"
+          height="2"
+          rx="1"
+          fill="#22c55e"
+          className="transition-all duration-200"
+        />
       </svg>
     </div>
   );
@@ -135,25 +211,39 @@ export const GNNGraphMark: React.FC = () => {
         <circle cx="25" cy="16" r="3" className="fill-indigo-400" />
         <circle cx="25" cy="26" r="3" className="fill-indigo-500" />
         <line
-          x1="7" y1="8" x2="25" y2="6"
+          x1="7"
+          y1="8"
+          x2="25"
+          y2="6"
           stroke="currentColor"
           strokeWidth={activeEdge === 0 ? '2' : '1'}
           className={activeEdge === 0 ? 'text-primary' : 'text-base-content/20'}
         />
         <line
-          x1="7" y1="8" x2="25" y2="16"
+          x1="7"
+          y1="8"
+          x2="25"
+          y2="16"
           stroke="currentColor"
           strokeWidth={activeEdge === 1 ? '2' : '1'}
           className={activeEdge === 1 ? 'text-primary' : 'text-base-content/20'}
         />
         <line
-          x1="7" y1="24" x2="25" y2="16"
+          x1="7"
+          y1="24"
+          x2="25"
+          y2="16"
           stroke="currentColor"
           strokeWidth={activeEdge === 2 ? '2' : '1'}
-          className={activeEdge === 2 ? 'text-indigo-400' : 'text-base-content/20'}
+          className={
+            activeEdge === 2 ? 'text-indigo-400' : 'text-base-content/20'
+          }
         />
         <line
-          x1="7" y1="24" x2="25" y2="26"
+          x1="7"
+          y1="24"
+          x2="25"
+          y2="26"
           stroke="currentColor"
           strokeWidth="1"
           className="text-base-content/20"
@@ -184,10 +274,17 @@ export const StanceDialMark: React.FC = () => {
       title={`Voting Booklet Bias: Multilingual Stance (${langs[idx]})`}
     >
       <svg className="w-8 h-8" viewBox="0 0 32 32" fill="none">
-        <path d="M6 22 A11 11 0 0 1 26 22" stroke="currentColor" strokeWidth="1.5" className="text-base-content/30" strokeLinecap="round" />
+        <path
+          d="M6 22 A11 11 0 0 1 26 22"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          className="text-base-content/30"
+          strokeLinecap="round"
+        />
         <circle cx="16" cy="22" r="2" className="fill-primary" />
         <line
-          x1="16" y1="22"
+          x1="16"
+          y1="22"
           x2={16 + 8 * Math.sin((rotations[idx] * Math.PI) / 180)}
           y2={22 - 8 * Math.cos((rotations[idx] * Math.PI) / 180)}
           stroke="currentColor"
@@ -231,10 +328,29 @@ export const BotAutomationMark: React.FC = () => {
         fill="none"
       >
         {/* Outer gear teeth */}
-        <circle cx="16" cy="16" r="10" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" className="text-cyan-500" />
+        <circle
+          cx="16"
+          cy="16"
+          r="10"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeDasharray="3 3"
+          className="text-cyan-500"
+        />
         {/* Center cog hub */}
-        <circle cx="16" cy="16" r="5" className="fill-base-100 stroke-cyan-500" strokeWidth="1.5" />
-        <circle cx="16" cy="16" r="2" className={active ? 'fill-emerald-400' : 'fill-cyan-400'} />
+        <circle
+          cx="16"
+          cy="16"
+          r="5"
+          className="fill-base-100 stroke-cyan-500"
+          strokeWidth="1.5"
+        />
+        <circle
+          cx="16"
+          cy="16"
+          r="2"
+          className={active ? 'fill-emerald-400' : 'fill-cyan-400'}
+        />
       </svg>
       <span className="absolute bottom-1 right-1 flex h-1.5 w-1.5">
         <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-cyan-400"></span>
@@ -259,9 +375,18 @@ export const ChatbotMark: React.FC = () => {
       <div className="relative">
         {/* Chat bubble */}
         <div className="w-8 h-6 rounded-lg bg-base-100 border border-emerald-500/40 flex items-center justify-center gap-0.5 px-1 shadow-xs">
-          <span className={`w-1 h-1 rounded-full bg-emerald-500 ${isTyping ? 'animate-bounce' : ''}`} style={{ animationDelay: '0ms' }} />
-          <span className={`w-1 h-1 rounded-full bg-emerald-500 ${isTyping ? 'animate-bounce' : ''}`} style={{ animationDelay: '150ms' }} />
-          <span className={`w-1 h-1 rounded-full bg-emerald-500 ${isTyping ? 'animate-bounce' : ''}`} style={{ animationDelay: '300ms' }} />
+          <span
+            className={`w-1 h-1 rounded-full bg-emerald-500 ${isTyping ? 'animate-bounce' : ''}`}
+            style={{ animationDelay: '0ms' }}
+          />
+          <span
+            className={`w-1 h-1 rounded-full bg-emerald-500 ${isTyping ? 'animate-bounce' : ''}`}
+            style={{ animationDelay: '150ms' }}
+          />
+          <span
+            className={`w-1 h-1 rounded-full bg-emerald-500 ${isTyping ? 'animate-bounce' : ''}`}
+            style={{ animationDelay: '300ms' }}
+          />
         </div>
       </div>
     </div>
@@ -381,12 +506,22 @@ export const CodeMatrixMark: React.FC = () => {
       title="Code Repository"
     >
       <div className="grid grid-cols-3 gap-1 p-1 font-mono text-[9px] font-bold text-base-content/60 leading-none">
-        <span className={pulse === 0 ? 'text-primary font-black' : ''}>{'{ }'}</span>
-        <span className={pulse === 1 ? 'text-secondary font-black' : ''}>01</span>
-        <span className={pulse === 2 ? 'text-primary font-black' : ''}>&lt;/&gt;</span>
-        <span className={pulse === 3 ? 'text-secondary font-black' : ''}>fn</span>
+        <span className={pulse === 0 ? 'text-primary font-black' : ''}>
+          {'{ }'}
+        </span>
+        <span className={pulse === 1 ? 'text-secondary font-black' : ''}>
+          01
+        </span>
+        <span className={pulse === 2 ? 'text-primary font-black' : ''}>
+          &lt;/&gt;
+        </span>
+        <span className={pulse === 3 ? 'text-secondary font-black' : ''}>
+          fn
+        </span>
         <span className={pulse === 0 ? 'text-primary font-black' : ''}>AI</span>
-        <span className={pulse === 1 ? 'text-secondary font-black' : ''}>git</span>
+        <span className={pulse === 1 ? 'text-secondary font-black' : ''}>
+          git
+        </span>
       </div>
     </div>
   );

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { getDevPost, getMediumPost } from '@arifszn/blog-js';
 import { Article } from '../interfaces/article';
 import { SanitizedConfig } from '../interfaces/sanitized-config';
 import { localPosts } from './local-posts';
@@ -16,13 +15,32 @@ export const mergeArticles = (...lists: Article[][]): Article[] => {
     if (!a.title || !a.link) return;
     const key = a.title.toLowerCase().replace(/[^a-z0-9]/g, '');
     const prev = byKey.get(key);
-    byKey.set(key, prev && !a.thumbnail && prev.thumbnail ? { ...a, thumbnail: prev.thumbnail } : a);
+    byKey.set(
+      key,
+      prev && !a.thumbnail && prev.thumbnail
+        ? { ...a, thumbnail: prev.thumbnail }
+        : a,
+    );
   });
-  return [...byKey.values()].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+  return [...byKey.values()].sort(
+    (a, b) => b.publishedAt.getTime() - a.publishedAt.getTime(),
+  );
 };
 
+/** A post as @arifszn/blog-js returns it (the package ships no types). */
+interface FetchedPost {
+  title: string;
+  thumbnail: string;
+  link: string;
+  publishedAt: string;
+  description: string;
+  categories?: string[];
+}
+
 const cachedExternal = (
-  externalPostsData as Array<Omit<Article, 'publishedAt'> & { publishedAt: string }>
+  externalPostsData as Array<
+    Omit<Article, 'publishedAt'> & { publishedAt: string }
+  >
 ).map((p) => ({ ...p, publishedAt: new Date(p.publishedAt) }));
 
 /**
@@ -36,6 +54,9 @@ export const useArticles = (config: SanitizedConfig) => {
 
   useEffect(() => {
     const fetchAllPosts = async () => {
+      if (!config.blog.display) return;
+      // loaded on demand: it bundles an HTTP client and an HTML stripper (~150 KB)
+      const { getDevPost, getMediumPost } = await import('@arifszn/blog-js');
       const allPosts: Article[] = [];
       const promises: Promise<void>[] = [];
 
@@ -44,7 +65,7 @@ export const useArticles = (config: SanitizedConfig) => {
         promises.push(
           getMediumPost({ user: config.blog.username })
             .then((res) => {
-              res.forEach((post: any) => {
+              res.forEach((post: FetchedPost) => {
                 allPosts.push({
                   title: post.title,
                   thumbnail: post.thumbnail,
@@ -55,7 +76,7 @@ export const useArticles = (config: SanitizedConfig) => {
                 });
               });
             })
-            .catch((err) => console.error('Error fetching Medium posts:', err))
+            .catch((err) => console.error('Error fetching Medium posts:', err)),
         );
       }
 
@@ -64,7 +85,7 @@ export const useArticles = (config: SanitizedConfig) => {
         promises.push(
           getDevPost({ user: config.blog.username })
             .then((res) => {
-              res.forEach((post: any) => {
+              res.forEach((post: FetchedPost) => {
                 allPosts.push({
                   title: post.title,
                   thumbnail: post.thumbnail,
@@ -75,7 +96,7 @@ export const useArticles = (config: SanitizedConfig) => {
                 });
               });
             })
-            .catch((err) => console.error('Error fetching Dev.to posts:', err))
+            .catch((err) => console.error('Error fetching Dev.to posts:', err)),
         );
       }
 
@@ -92,7 +113,7 @@ export const useArticles = (config: SanitizedConfig) => {
     config.blog?.source,
     config.blog?.username,
     config.social?.lesswrong,
-    config.social?.substack
+    config.social?.substack,
   ]);
 
   return articles;

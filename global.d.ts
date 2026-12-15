@@ -501,4 +501,3 @@ interface Config {
 }
 
 declare const CONFIG: Config;
-

@@ -12,7 +12,9 @@ const CACHE_KEY = 'publication_citations_cache_v2';
 const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 hours
 
 export const useLiveCitations = (publications: SanitizedPublication[]) => {
-  const [citationCounts, setCitationCounts] = useState<{ [title: string]: number }>(() => {
+  const [citationCounts, setCitationCounts] = useState<{
+    [title: string]: number;
+  }>(() => {
     // Initialize with configured citation counts
     const initial: { [title: string]: number } = {};
     publications.forEach((p) => {
@@ -46,16 +48,20 @@ export const useLiveCitations = (publications: SanitizedPublication[]) => {
     const fetchLiveCitation = async (pub: SanitizedPublication) => {
       try {
         // 1. Try DOI via OpenAlex
-        const doiMatch = pub.bibtex?.match(/doi\s*=\s*[{"]?([^}"]+)[}"]?/i) ||
-                         pub.link?.match(/10\.\d{4,9}\/[-._;()/:A-Z0-9]+/i);
-        
+        const doiMatch =
+          pub.bibtex?.match(/doi\s*=\s*[{"]?([^}"]+)[}"]?/i) ||
+          pub.link?.match(/10\.\d{4,9}\/[-._;()/:A-Z0-9]+/i);
+
         let foundCount: number | null = null;
 
         if (doiMatch) {
           const cleanDoi = doiMatch[1] || doiMatch[0];
-          const res = await fetch(`https://api.openalex.org/works/https://doi.org/${cleanDoi}`, {
-            headers: { 'User-Agent': 'mailto:collaborations@mamié.ch' },
-          });
+          const res = await fetch(
+            `https://api.openalex.org/works/https://doi.org/${cleanDoi}`,
+            {
+              headers: { 'User-Agent': 'mailto:collaborations@mamié.ch' },
+            },
+          );
           if (res.ok) {
             const data = await res.json();
             if (typeof data.cited_by_count === 'number') {
@@ -67,15 +73,22 @@ export const useLiveCitations = (publications: SanitizedPublication[]) => {
         // 2. If no DOI or count is 0, try OpenAlex search by title
         if (foundCount === null) {
           const query = encodeURIComponent(pub.title);
-          const res = await fetch(`https://api.openalex.org/works?filter=title.search:${query}`, {
-            headers: { 'User-Agent': 'mailto:collaborations@mamié.ch' },
-          });
+          const res = await fetch(
+            `https://api.openalex.org/works?filter=title.search:${query}`,
+            {
+              headers: { 'User-Agent': 'mailto:collaborations@mamié.ch' },
+            },
+          );
           if (res.ok) {
             const data = await res.json();
             if (data.results && data.results.length > 0) {
               // Find matching title
-              const match = data.results.find((r: any) => 
-                r.title && r.title.toLowerCase().includes(pub.title.slice(0, 30).toLowerCase())
+              const match = data.results.find(
+                (r: { title?: string }) =>
+                  r.title &&
+                  r.title
+                    .toLowerCase()
+                    .includes(pub.title.slice(0, 30).toLowerCase()),
               );
               if (match && typeof match.cited_by_count === 'number') {
                 foundCount = match.cited_by_count;
@@ -91,8 +104,13 @@ export const useLiveCitations = (publications: SanitizedPublication[]) => {
             const next = { ...prev, [pub.title]: updatedCount };
 
             try {
-              const cached: CitationCache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}');
-              cached[pub.title] = { count: updatedCount, timestamp: Date.now() };
+              const cached: CitationCache = JSON.parse(
+                localStorage.getItem(CACHE_KEY) || '{}',
+              );
+              cached[pub.title] = {
+                count: updatedCount,
+                timestamp: Date.now(),
+              };
               localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
             } catch (e) {
               /* ignore */

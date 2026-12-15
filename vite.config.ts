@@ -37,11 +37,16 @@ export default defineConfig({
             workbox: {
               navigateFallback: undefined,
             },
-            includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png'],
+            includeAssets: [
+              'favicon.svg',
+              'favicon.ico',
+              'apple-touch-icon.png',
+            ],
             manifest: {
               name: 'Noah Mamié',
               short_name: 'Noah Mamié',
-              description: 'Generative AI for personalized news recommendation, University of Zurich',
+              description:
+                'Generative AI for personalized news recommendation, University of Zurich',
               theme_color: '#ffffff',
               background_color: '#ffffff',
               icons: [

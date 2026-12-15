@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import { PiArrowLeft } from 'react-icons/pi';
 import { LocalPost, localPosts } from '../../utils/local-posts';
+import { RenderedPost, renderPost } from '../../utils/post-render';
 import { SanitizedComments } from '../../interfaces/sanitized-config';
 import { useThread } from '../../utils/comments-api';
 import BlogComments from '../blog-comments';
@@ -91,7 +92,7 @@ const ProvenanceBar = ({
   onChange,
   compact = false,
 }: {
-  post: LocalPost;
+  post: LocalPost & RenderedPost;
   view: ProvenanceView;
   onChange: (v: ProvenanceView) => void;
   compact?: boolean;
@@ -169,7 +170,7 @@ const useWidgets = (ref: RefObject<HTMLElement | null>, html: string) => {
 };
 
 const BlogPostView = ({
-  post,
+  post: meta,
   onBack,
   comments,
   theme,
@@ -179,11 +180,15 @@ const BlogPostView = ({
   comments: SanitizedComments;
   theme: string;
 }) => {
+  const post = useMemo(
+    () => ({ ...meta, ...renderPost(meta.body, meta.draftBody) }),
+    [meta],
+  );
   useEffect(() => {
-    const previous = document.title;
     document.title = `${post.title} | ${AUTHOR}`;
+    // not the title the page loaded with: on /blog/<slug>/ that is the post's own
     return () => {
-      document.title = previous;
+      document.title = CONFIG.seo?.title || AUTHOR;
     };
   }, [post.title]);
 

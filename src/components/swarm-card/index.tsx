@@ -90,7 +90,13 @@ const SwarmCard = ({
     };
 
     const updateSimulation = () => {
-      const { cohesion: coh, alignment: alg, separation: sep, maxSpeed: speedLimit, targets: targetList } = stateRef.current;
+      const {
+        cohesion: coh,
+        alignment: alg,
+        separation: sep,
+        maxSpeed: speedLimit,
+        targets: targetList,
+      } = stateRef.current;
 
       const visualRange = 40;
       const protectedRange = 12;
@@ -148,10 +154,14 @@ const SwarmCard = ({
         // Steer towards target attractors (food)
         if (targetList.length > 0) {
           let closestTarget = targetList[0];
-          let minDist = Math.sqrt((boid.x - closestTarget.x) ** 2 + (boid.y - closestTarget.y) ** 2);
+          let minDist = Math.sqrt(
+            (boid.x - closestTarget.x) ** 2 + (boid.y - closestTarget.y) ** 2,
+          );
 
           for (let k = 1; k < targetList.length; k++) {
-            const d = Math.sqrt((boid.x - targetList[k].x) ** 2 + (boid.y - targetList[k].y) ** 2);
+            const d = Math.sqrt(
+              (boid.x - targetList[k].x) ** 2 + (boid.y - targetList[k].y) ** 2,
+            );
             if (d < minDist) {
               minDist = d;
               closestTarget = targetList[k];
@@ -193,8 +203,10 @@ const SwarmCard = ({
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       // follow the active theme (ink birds, editorial-red targets)
       const css = getComputedStyle(document.documentElement);
-      const ink = css.getPropertyValue('--color-base-content').trim() || '#1c1a17';
-      const accent = css.getPropertyValue('--color-primary').trim() || '#b0392b';
+      const ink =
+        css.getPropertyValue('--color-base-content').trim() || '#1c1a17';
+      const accent =
+        css.getPropertyValue('--color-primary').trim() || '#b0392b';
 
       // Draw targets
       const currentTargets = stateRef.current.targets;
@@ -268,100 +280,107 @@ const SwarmCard = ({
 
   const simulation = (
     <>
-          {loading ? (
-            skeleton({ widthCls: 'w-full', heightCls: 'h-60', shape: 'rounded-xl' })
-          ) : (
-            <div className="flex flex-col gap-5">
-              <div
-                ref={containerRef}
-                className="relative bg-base-100 border border-base-300 overflow-hidden cursor-crosshair h-[240px]"
-              >
-                <div className="absolute top-2 right-2 z-10 pointer-events-none">
-                  <span className="badge badge-sm bg-base-200/80 backdrop-blur-sm text-[10px] border border-base-300">
-                    Click to attract swarm
-                  </span>
-                </div>
-                <canvas
-                  ref={canvasRef}
-                  onClick={handleCanvasClick}
-                  className="absolute inset-0 w-full h-full block"
-                />
-              </div>
-
-              {/* Sliders for Simulation Controls */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-[0.7rem] p-3 bg-base-100 border border-base-300">
-                <div className="flex flex-col gap-1">
-                  <span className="opacity-70 font-semibold flex justify-between">
-                    <span>Separation</span>
-                    <span className="font-mono">{separation.toFixed(1)}</span>
-                  </span>
-                  <input
-                    type="range"
-                    min="0.1"
-                    max="3.0"
-                    step="0.1"
-                    value={separation}
-                    onChange={(e) => setSeparation(parseFloat(e.target.value))}
-                    className="range range-xs [--range-fill:0]"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="opacity-70 font-semibold flex justify-between">
-                    <span>Alignment</span>
-                    <span className="font-mono">{alignment.toFixed(1)}</span>
-                  </span>
-                  <input
-                    type="range"
-                    min="0.1"
-                    max="3.0"
-                    step="0.1"
-                    value={alignment}
-                    onChange={(e) => setAlignment(parseFloat(e.target.value))}
-                    className="range range-xs [--range-fill:0]"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="opacity-70 font-semibold flex justify-between">
-                    <span>Cohesion</span>
-                    <span className="font-mono">{cohesion.toFixed(1)}</span>
-                  </span>
-                  <input
-                    type="range"
-                    min="0.1"
-                    max="3.0"
-                    step="0.1"
-                    value={cohesion}
-                    onChange={(e) => setCohesion(parseFloat(e.target.value))}
-                    className="range range-xs [--range-fill:0]"
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="opacity-70 font-semibold flex justify-between">
-                    <span>Flock Speed</span>
-                    <span className="font-mono">{maxSpeed.toFixed(1)}</span>
-                  </span>
-                  <input
-                    type="range"
-                    min="1.0"
-                    max="8.0"
-                    step="0.5"
-                    value={maxSpeed}
-                    onChange={(e) => setMaxSpeed(parseFloat(e.target.value))}
-                    className="range range-xs [--range-fill:0]"
-                  />
-                </div>
-              </div>
+      {loading ? (
+        skeleton({ widthCls: 'w-full', heightCls: 'h-60', shape: 'rounded-xl' })
+      ) : (
+        <div className="flex flex-col gap-5">
+          <div
+            ref={containerRef}
+            className="relative bg-base-100 border border-base-300 overflow-hidden cursor-crosshair h-[240px]"
+          >
+            <div className="absolute top-2 right-2 z-10 pointer-events-none">
+              <span className="badge badge-sm bg-base-200/80 backdrop-blur-sm text-[10px] border border-base-300">
+                Click to attract swarm
+              </span>
             </div>
-          )}
+            <canvas
+              ref={canvasRef}
+              onClick={handleCanvasClick}
+              className="absolute inset-0 w-full h-full block"
+            />
+          </div>
+
+          {/* Sliders for Simulation Controls */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 font-mono text-[0.7rem] p-3 bg-base-100 border border-base-300">
+            <div className="flex flex-col gap-1">
+              <span className="opacity-70 font-semibold flex justify-between">
+                <span>Separation</span>
+                <span className="font-mono">{separation.toFixed(1)}</span>
+              </span>
+              <input
+                type="range"
+                min="0.1"
+                max="3.0"
+                step="0.1"
+                value={separation}
+                onChange={(e) => setSeparation(parseFloat(e.target.value))}
+                className="range range-xs [--range-fill:0]"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="opacity-70 font-semibold flex justify-between">
+                <span>Alignment</span>
+                <span className="font-mono">{alignment.toFixed(1)}</span>
+              </span>
+              <input
+                type="range"
+                min="0.1"
+                max="3.0"
+                step="0.1"
+                value={alignment}
+                onChange={(e) => setAlignment(parseFloat(e.target.value))}
+                className="range range-xs [--range-fill:0]"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="opacity-70 font-semibold flex justify-between">
+                <span>Cohesion</span>
+                <span className="font-mono">{cohesion.toFixed(1)}</span>
+              </span>
+              <input
+                type="range"
+                min="0.1"
+                max="3.0"
+                step="0.1"
+                value={cohesion}
+                onChange={(e) => setCohesion(parseFloat(e.target.value))}
+                className="range range-xs [--range-fill:0]"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="opacity-70 font-semibold flex justify-between">
+                <span>Flock Speed</span>
+                <span className="font-mono">{maxSpeed.toFixed(1)}</span>
+              </span>
+              <input
+                type="range"
+                min="1.0"
+                max="8.0"
+                step="0.5"
+                value={maxSpeed}
+                onChange={(e) => setMaxSpeed(parseFloat(e.target.value))}
+                className="range range-xs [--range-fill:0]"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 
   if (embedded) {
-    return <div id="swarm-playground" className="scroll-mt-24">{simulation}</div>;
+    return (
+      <div id="swarm-playground" className="scroll-mt-24">
+        {simulation}
+      </div>
+    );
   }
 
   return (
-    <div id="swarm-playground" className="col-span-1 lg:col-span-2 scroll-mt-28">
+    <div
+      id="swarm-playground"
+      className="col-span-1 lg:col-span-2 scroll-mt-28"
+    >
       <div className="card bg-base-200 shadow-xl border border-base-300">
         <div className="card-body p-6 md:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
@@ -404,8 +423,14 @@ const SwarmCard = ({
           </div>
 
           <div className="p-3 bg-base-100 rounded-xl border border-base-300 text-xs text-base-content/75 leading-relaxed mb-4">
-            <span className="font-semibold text-primary">Research Context: </span>
-            In our work on <em>The Society of HiveMind (ICSI 2025)</em>, we explore how swarms of foundation models optimize collective reasoning through decentralized local feedback loops. This sandbox demonstrates the underlying classical flocking dynamics (separation, alignment, cohesion) that inspire collective AI architectures.
+            <span className="font-semibold text-primary">
+              Research Context:{' '}
+            </span>
+            In our work on <em>The Society of HiveMind (ICSI 2025)</em>, we
+            explore how swarms of foundation models optimize collective
+            reasoning through decentralized local feedback loops. This sandbox
+            demonstrates the underlying classical flocking dynamics (separation,
+            alignment, cohesion) that inspire collective AI architectures.
           </div>
 
           {simulation}

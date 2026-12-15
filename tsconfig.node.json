@@ -1,12 +1,22 @@
 {
   "compilerOptions": {
-    "composite": true,
     "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": [
+      "ES2022"
+    ],
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "allowSyntheticDefaultImports": true
+    "allowSyntheticDefaultImports": true,
+    "types": [
+      "node"
+    ],
+    "jsx": "react-jsx",
+    "noEmit": true
   },
-  "include": ["gitprofile.config.ts", "vite.config.ts", "seo.ts"]
+  "include": [
+    "gitprofile.config.ts",
+    "vite.config.ts",
+    "seo.ts"
+  ]
 }

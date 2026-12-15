@@ -4,10 +4,17 @@
  * - crawlable static HTML inside #root (replaced by React on load), so search engines,
  *   link previews and AI crawlers see the content without running JavaScript
  * - sitemap.xml with the build date
+ * - a page per native blog post at /blog/<slug>/ with its own title, description, link
+ *   preview, JSON-LD and readable article HTML (the app opens the post from that path)
  * Content comes from gitprofile.config.ts; the bio mirrors src/components/site/intro.tsx.
  */
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import CONFIG from './gitprofile.config';
+import { buildPosts, postPath, type LocalPost } from './src/utils/post-meta';
+import { renderPost } from './src/utils/post-render';
 
 export const SITE = 'https://xn--mami-epa.ch';
 
@@ -25,7 +32,8 @@ const esc = (s = '') =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-const plain = (s = '') => s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?/gu, '').trim();
+const plain = (s = '') =>
+  s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?/gu, '').trim();
 const authorsOf = (a = '') =>
   a
     .split(/,\s*|\s+and\s+/)
@@ -73,10 +81,12 @@ const jsonLd = () => {
         url: 'https://www.ifi.uzh.ch/en/ddis.html',
       },
     },
-    alumniOf: [...new Set(CONFIG.educations.map((e) => e.institution))].map((name) => ({
-      '@type': 'CollegeOrUniversity',
-      name,
-    })),
+    alumniOf: [...new Set(CONFIG.educations.map((e) => e.institution))].map(
+      (name) => ({
+        '@type': 'CollegeOrUniversity',
+        name,
+      }),
+    ),
     knowsAbout: CONFIG.researchInterests,
     sameAs: sameAs(),
   };
@@ -88,7 +98,9 @@ const jsonLd = () => {
       headline: p.title.slice(0, 110),
       name: p.title,
       author: authorsOf(p.authors).map((n) =>
-        /Mami[ée]/.test(n) ? { '@id': `${SITE}/#person` } : { '@type': 'Person', name: n },
+        /Mami[ée]/.test(n)
+          ? { '@id': `${SITE}/#person` }
+          : { '@type': 'Person', name: n },
       ),
       datePublished: p.year,
       url: p.link,
@@ -146,7 +158,10 @@ ${p.tldr ? `<p>${esc(p.tldr)}</p>` : ''}</li>`,
     .map((n) => `<li><time>${esc(n.date)}</time> ${esc(plain(n.title))}</li>`)
     .join('\n');
   const links = sameAs()
-    .map((u) => `<a href="${esc(u)}" rel="me">${esc(u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>`)
+    .map(
+      (u) =>
+        `<a href="${esc(u)}" rel="me">${esc(u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0])}</a>`,
+    )
     .join(' · ');
 
   return `<div id="prerender" style="max-width:56rem;margin:0 auto;padding:3rem 1.25rem;font-family:Georgia,serif;line-height:1.6">
@@ -163,20 +178,177 @@ ${p.tldr ? `<p>${esc(p.tldr)}</p>` : ''}</li>`,
 </div>`;
 };
 
+/* ---------- native blog posts ---------- */
+
+const POSTS_DIR = fileURLToPath(new URL('./src/posts', import.meta.url));
+const posts = (): LocalPost[] =>
+  buildPosts(
+    Object.fromEntries(
+      readdirSync(POSTS_DIR)
+        .filter((f) => f.endsWith('.md'))
+        .map((f) => [f, readFileSync(join(POSTS_DIR, f), 'utf8')]),
+    ),
+  );
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+const absolute = (u: string) =>
+  /^https?:/.test(u) ? u : `${SITE}${u.startsWith('/') ? '' : '/'}${u}`;
+
+/** Set the content of <meta name|property|itemprop="key">; the tag must exist. */
+const setMeta = (html: string, key: string, value: string) => {
+  const re = new RegExp(
+    `(<meta (?:name|property|itemprop)="${key}" content=")[^"]*(")`,
+    'g',
+  );
+  if (!re.test(html))
+    throw new Error(`seo: no <meta> for ${key} in index.html`);
+  return html.replace(re, `$1${esc(value)}$2`);
+};
+const dropMeta = (html: string, key: string) =>
+  html.replace(
+    new RegExp(`<meta property="${key}" content="[^"]*"\\s*/?>`, 'g'),
+    '',
+  );
+
+const postJsonLd = (p: LocalPost, url: string, image: string) => {
+  const graph = jsonLd()['@graph'] as Array<Record<string, unknown>>;
+  const keep = graph.filter(
+    (n) => n['@type'] === 'WebSite' || n['@type'] === 'Person',
+  );
+  const tags = p.categories.filter((c) => c !== 'Blog');
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      ...keep,
+      {
+        '@type': 'BlogPosting',
+        '@id': `${url}#post`,
+        url,
+        mainEntityOfPage: url,
+        headline: p.title.slice(0, 110),
+        description: p.description,
+        datePublished: isoDate(p.publishedAt),
+        author: { '@id': `${SITE}/#person` },
+        publisher: { '@id': `${SITE}/#person` },
+        isPartOf: { '@id': `${SITE}/#website` },
+        image,
+        inLanguage: 'en',
+        ...(tags.length ? { keywords: tags.join(', ') } : {}),
+        ...(p.dateline
+          ? { locationCreated: { '@type': 'Place', name: p.dateline } }
+          : {}),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: NAME, item: `${SITE}/` },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Writing',
+            item: `${SITE}/#blog`,
+          },
+          { '@type': 'ListItem', position: 3, name: p.title, item: url },
+        ],
+      },
+    ],
+  };
+};
+
+/** The built index.html, re-labelled for one post: crawlers and link previews see the post. */
+const postPage = (indexHtml: string, p: LocalPost) => {
+  const url = `${SITE}${postPath(p.slug)}`;
+  const title = `${p.title} | ${NAME}`;
+  const image = absolute(p.thumbnail || CONFIG.seo.imageURL);
+  const tags = p.categories.filter((c) => c !== 'Blog');
+  const { html: body } = renderPost(p.body);
+
+  let html = indexHtml
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${url}$2`)
+    .replace(
+      /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
+      `<script type="application/ld+json">${JSON.stringify(postJsonLd(p, url, image)).replace(/</g, '\\u003c')}</script>`,
+    );
+  for (const [key, value] of [
+    ['description', p.description],
+    ['name', title],
+    ['image', image],
+    ['og:type', 'article'],
+    ['og:url', url],
+    ['og:title', p.title],
+    ['og:description', p.description],
+    ['og:image', image],
+    ['og:image:secure_url', image],
+    ['og:image:alt', p.title],
+    ['twitter:card', 'summary_large_image'],
+    ['twitter:title', p.title],
+    ['twitter:description', p.description],
+    ['twitter:image', image],
+  ])
+    html = setMeta(html, key, value);
+  for (const key of [
+    'profile:first_name',
+    'profile:last_name',
+    'og:image:width',
+    'og:image:height',
+  ])
+    html = dropMeta(html, key);
+  html = html.replace(
+    /(<meta property="og:type" content="article"\s*\/?>)/,
+    `$1<meta property="article:published_time" content="${isoDate(p.publishedAt)}"/>` +
+      `<meta property="article:author" content="${SITE}/"/>` +
+      tags
+        .map((t) => `<meta property="article:tag" content="${esc(t)}"/>`)
+        .join(''),
+  );
+
+  const article = `<div id="prerender" style="max-width:42rem;margin:0 auto;padding:3rem 1.25rem;font-family:Georgia,serif;line-height:1.6">
+<nav><a href="/">${NAME}</a> · <a href="/#blog">Writing</a></nav>
+<article>
+<h1>${esc(p.title)}</h1>
+<p><time datetime="${isoDate(p.publishedAt)}">${esc(p.publishedAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))}</time> · ${NAME}${p.dateline ? ` · ${esc(p.dateline)}` : ''}</p>
+${body}
+</article>
+</div>`;
+  if (!/<div id="root"><div id="prerender"/.test(html))
+    throw new Error('seo: #root not found in index.html');
+  return html.replace(
+    /<div id="root">[\s\S]*<\/div>(?=\s*<\/body>)/,
+    `<div id="root">${article}</div>`,
+  );
+};
+
 const sitemap = () => {
   const today = new Date().toISOString().slice(0, 10);
-  const urls = [
+  const urls: {
+    loc: string;
+    priority: string;
+    changefreq: string;
+    lastmod?: string;
+  }[] = [
     { loc: `${SITE}/`, priority: '1.0', changefreq: 'weekly' },
     ...(CONFIG.resume.fileUrl
-      ? [{ loc: `${SITE}/${CONFIG.resume.fileUrl}`, priority: '0.5', changefreq: 'monthly' }]
+      ? [
+          {
+            loc: `${SITE}/${CONFIG.resume.fileUrl}`,
+            priority: '0.5',
+            changefreq: 'monthly',
+          },
+        ]
       : []),
+    ...posts().map((p) => ({
+      loc: `${SITE}${postPath(p.slug)}`,
+      priority: '0.8',
+      changefreq: 'monthly',
+      lastmod: isoDate(p.publishedAt),
+    })),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls
   .map(
     (u) =>
-      `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
+      `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod || today}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
   )
   .join('\n')}
 </urlset>
@@ -193,9 +365,26 @@ export const seoPlugin = (): Plugin => ({
           '</head>',
           `    <script type="application/ld+json">${JSON.stringify(jsonLd()).replace(/</g, '\\u003c')}</script>\n  </head>`,
         )
-        .replace('<div id="root"></div>', `<div id="root">${staticHtml()}</div>`),
+        .replace(
+          '<div id="root"></div>',
+          `<div id="root">${staticHtml()}</div>`,
+        ),
   },
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() });
+    this.emitFile({
+      type: 'asset',
+      fileName: 'sitemap.xml',
+      source: sitemap(),
+    });
+  },
+  // index.html is final only once written, so the post pages are made from it afterwards
+  writeBundle(options) {
+    const outDir = options.dir!;
+    const indexHtml = readFileSync(join(outDir, 'index.html'), 'utf8');
+    for (const p of posts()) {
+      const dir = join(outDir, 'blog', p.slug);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'index.html'), postPage(indexHtml, p));
+    }
   },
 });

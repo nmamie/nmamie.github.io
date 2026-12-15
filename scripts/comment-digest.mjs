@@ -80,7 +80,7 @@ for (const slug of slugs) {
   const fresh = comments.filter((c) => new Date(c.created_at) > since);
   if (!fresh.length) continue;
   total += fresh.length;
-  const link = siteUrl ? ` ([open](${siteUrl}/#blog/${slug}))` : '';
+  const link = siteUrl ? ` ([open](${siteUrl}/blog/${slug}/))` : '';
   sections.push(
     `## ${slug}${link}\n\n` +
       fresh
