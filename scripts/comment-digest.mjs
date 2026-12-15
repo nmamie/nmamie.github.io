@@ -1,7 +1,7 @@
 /**
  * Daily blog-comment check (run by .github/workflows/blog-comments.yml):
- *   1. Reads every post's thread, which also keeps the free Supabase project
- *      from pausing.
+ *   1. Writes a heartbeat row and reads every post's thread, which keeps the
+ *      free Supabase project from pausing.
  *   2. Prints a Markdown digest of comments newer than SINCE (ISO date) to
  *      stdout; prints nothing when there are none.
  *
@@ -42,6 +42,25 @@ const getThread = async (slug) => {
   if (!res.ok) throw new Error(`get_thread(${slug}): HTTP ${res.status}`);
   return res.json();
 };
+
+// One small write a day: reads alone did not stop Supabase flagging the
+// project as inactive. Warns (instead of failing) until the SQL is installed.
+{
+  const res = await fetch(`${url}/rest/v1/rpc/keepalive`, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+  if (res.ok) console.error(`keepalive write ok: ${await res.text()}`);
+  else
+    console.error(
+      `::warning::keepalive() failed (HTTP ${res.status}); run the heartbeat part of supabase/comments.sql in the Supabase SQL editor.`,
+    );
+}
 
 // Comment text is untrusted: stop @mentions / #refs from pinging anyone and
 // keep it inside a quote block.

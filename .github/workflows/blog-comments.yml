@@ -1,7 +1,7 @@
 name: Blog comments
 
 # Once a day:
-#  - reads every post's comment thread, so the free Supabase project never
+#  - writes a heartbeat row and reads every post's comment thread, so the free Supabase project never
 #    pauses for inactivity (free projects pause after a week without activity);
 #  - posts a GitHub Discussion (in the giscus category from gitprofile.config.ts)
 #    listing comments since the last digest, so new comments, and any abuse,

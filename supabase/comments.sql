@@ -184,3 +184,30 @@ grant execute on function public.get_thread(text, uuid) to anon, authenticated;
 grant execute on function public.post_comment(text, uuid, text, text, uuid) to anon, authenticated;
 grant execute on function public.delete_comment(uuid, uuid) to anon, authenticated;
 grant execute on function public.toggle_reaction(text, uuid, text, uuid) to anon, authenticated;
+
+-- Keep-alive heartbeat. Free projects pause after a week without "sufficient
+-- activity", and daily reads alone did not count, so the daily workflow
+-- (.github/workflows/blog-comments.yml) also writes here once a day.
+-- Safe to run on its own on an existing project.
+create table if not exists public.heartbeat (
+  id        int primary key default 1 check (id = 1),
+  last_ping timestamptz not null default now(),
+  pings     bigint not null default 0
+);
+alter table public.heartbeat enable row level security;
+revoke all on public.heartbeat from anon, authenticated;
+
+create or replace function public.keepalive()
+returns timestamptz
+language sql
+volatile
+security definer
+set search_path = public
+as $$
+  insert into heartbeat (id, last_ping, pings) values (1, now(), 1)
+  on conflict (id) do update set last_ping = now(), pings = heartbeat.pings + 1
+  returning last_ping;
+$$;
+
+revoke all on function public.keepalive() from public;
+grant execute on function public.keepalive() to anon, authenticated;
