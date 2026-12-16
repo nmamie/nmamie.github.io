@@ -16,6 +16,7 @@ import type { Article } from '../interfaces/article';
  *   ---
  *
  * The filename (without .md) becomes the URL slug: /blog/<slug>/ (old /#blog/<slug> links still work).
+ * Personal posts live in `src/posts/personal/*.md`, same format, and are served at /personal/<slug>/.
  *
  * Footnotes use `[^id]` in the text and `[^id]: note` on a line of its own; they render as
  * sidenotes in the margin (inline, tap to open, on narrow screens).
@@ -40,8 +41,14 @@ export interface PostProvenance {
   unused: number;
 }
 
+/** Which blog a post belongs to: the research writing or the personal page. */
+export type PostSection = 'blog' | 'personal';
+
 export interface LocalPost extends Article {
   slug: string;
+  section: PostSection;
+  /** key of the post's comment thread: the slug, or personal/<slug> for personal posts */
+  threadKey: string;
   /** Markdown body (frontmatter and leading H1 removed); render with post-render.ts */
   body: string;
   /** the author's own draft body, when `<slug>.original.md` exists */
@@ -90,10 +97,14 @@ const slugOf = (file: string) =>
   file.split('/').pop()!.replace(ORIGINAL, '').replace(/\.md$/, '');
 
 /** Path of the page a post is served at (also its share URL). */
-export const postPath = (slug: string) => `/blog/${slug}/`;
+export const postPath = (slug: string, section: PostSection = 'blog') =>
+  `/${section}/${slug}/`;
 
 /** Build the post list from raw files keyed by path (Vite glob in the app, fs in seo.ts). */
-export const buildPosts = (files: Record<string, string>): LocalPost[] => {
+export const buildPosts = (
+  files: Record<string, string>,
+  section: PostSection = 'blog',
+): LocalPost[] => {
   const drafts = new Map(
     Object.entries(files)
       .filter(([file]) => ORIGINAL.test(file))
@@ -112,6 +123,8 @@ export const buildPosts = (files: Record<string, string>): LocalPost[] => {
           : [];
       return {
         slug,
+        section,
+        threadKey: section === 'blog' ? slug : `${section}/${slug}`,
         draft: meta.draft === 'true',
         title: (meta.title as string) || slug,
         publishedAt: new Date((meta.date as string) || 0),
@@ -119,8 +132,8 @@ export const buildPosts = (files: Record<string, string>): LocalPost[] => {
           (meta.description as string) ||
           (text.length > 180 ? `${text.slice(0, 180).trim()}...` : text),
         thumbnail: (meta.thumbnail as string) || '',
-        link: postPath(slug),
-        categories: [...tags, 'Blog'],
+        link: postPath(slug, section),
+        categories: [...tags, section === 'blog' ? 'Blog' : 'Personal'],
         body,
         draftBody: drafts.get(slug),
         dateline: (meta.dateline as string) || '',

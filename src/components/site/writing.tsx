@@ -17,9 +17,13 @@ const platformOf = (a: Article) =>
 const Writing = ({
   articles,
   initial = 4,
+  id = 'blog',
+  title = 'Writing',
 }: {
   articles: Article[];
   initial?: number;
+  id?: string;
+  title?: string;
 }) => {
   const [all, setAll] = useState(false);
   const { depth, note } = useReader();
@@ -33,8 +37,8 @@ const Writing = ({
 
   return (
     <Section
-      id="blog"
-      title="Writing"
+      id={id}
+      title={title}
       action={
         pool.length > initial &&
         depth !== 'full' && (

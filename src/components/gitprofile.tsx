@@ -16,7 +16,12 @@ import {
 import { SanitizedConfig } from '../interfaces/sanitized-config';
 import { LOCAL_STORAGE_KEY_NAME } from '../constants';
 import ErrorPage from './error-page';
-import { findLocalPost, postPath } from '../utils/local-posts';
+import {
+  LocalPost,
+  findLocalPost,
+  findPersonalPost,
+  postPath,
+} from '../utils/local-posts';
 import { NAVIGATE_EVENT, navigate } from '../utils/navigate';
 import { useArticles } from '../utils/useArticles';
 import Intro from './site/intro';
@@ -41,8 +46,29 @@ const postSlugFromUrl = () => {
   return slug && findLocalPost(slug) ? slug : null;
 };
 
-// The post view (Markdown renderer, comments) loads only when a post is opened.
+/** What the URL shows: the research home page, the personal page, or a post of either. */
+type View =
+  | { page: 'home' }
+  | { page: 'personal' }
+  | { page: 'post'; post: LocalPost };
+
+const PERSONAL_PATH = '/personal/';
+
+const viewFromUrl = (): View => {
+  const path = window.location.pathname;
+  if (path === '/personal' || path.startsWith(PERSONAL_PATH)) {
+    const slug = /^\/personal\/([^/]+)\/?$/.exec(path)?.[1];
+    const post = slug ? findPersonalPost(slug) : undefined;
+    return post ? { page: 'post', post } : { page: 'personal' };
+  }
+  const slug = postSlugFromUrl();
+  const post = slug ? findLocalPost(slug) : undefined;
+  return post ? { page: 'post', post } : { page: 'home' };
+};
+
+// The post view (Markdown renderer, comments) and the personal page load only when opened.
 const BlogPostView = lazy(() => import('./blog-post-view'));
+const Personal = lazy(() => import('./personal'));
 
 const scrollToSection = (id: string, smooth = true) => {
   const el = document.getElementById(id);
@@ -60,7 +86,8 @@ const GitProfile = ({ config }: { config: Config }) => {
   const [theme, setTheme] = useState<string>(() =>
     isValid ? getInitialTheme(cfg.themeConfig) : 'scholar-light',
   );
-  const [openPostSlug, setOpenPostSlug] = useState<string | null>(null);
+  const [view, setView] = useState<View>({ page: 'home' });
+  const onHome = view.page === 'home';
   const [activeSection, setActiveSection] = useState('about');
   const [menuOpen, setMenuOpen] = useState(false);
   const [topic, setTopic] = useState('All');
@@ -94,14 +121,24 @@ const GitProfile = ({ config }: { config: Config }) => {
   // Routing: /blog/<slug>/ opens a native post; /#<section> scrolls the home page.
   useEffect(() => {
     const route = (initial: boolean) => {
-      const slug = postSlugFromUrl();
-      // old #blog/<slug> and ?post=<slug> links move to the post's own page
-      if (slug && window.location.pathname !== postPath(slug))
-        window.history.replaceState(null, '', postPath(slug));
-      else if (!slug && window.location.pathname.startsWith('/blog/'))
+      const next = viewFromUrl();
+      const path = window.location.pathname;
+      // old #blog/<slug> and ?post=<slug> links move to the post's own page;
+      // unknown post paths fall back to their page
+      if (next.page === 'post') {
+        const own = postPath(next.post.slug, next.post.section);
+        if (path !== own) window.history.replaceState(null, '', own);
+      } else if (next.page === 'personal' && path !== PERSONAL_PATH)
+        window.history.replaceState(
+          null,
+          '',
+          PERSONAL_PATH + window.location.hash,
+        );
+      else if (next.page === 'home' && path.startsWith('/blog/'))
         window.history.replaceState(null, '', `/${window.location.hash}`);
-      setOpenPostSlug(slug);
-      if (slug) {
+      setView(next);
+      if (next.page !== 'home') {
+        // the personal page scrolls to its own #section once it has loaded
         window.scrollTo({ top: 0 });
         return;
       }
@@ -126,7 +163,7 @@ const GitProfile = ({ config }: { config: Config }) => {
 
   // Scroll-spy for the nav.
   useEffect(() => {
-    if (openPostSlug) return;
+    if (!onHome) return;
     const sections = Array.from(
       document.querySelectorAll<HTMLElement>('[data-section]'),
     );
@@ -147,19 +184,19 @@ const GitProfile = ({ config }: { config: Config }) => {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [openPostSlug, articles.length]);
+  }, [onHome, articles.length]);
 
   const goTo = useCallback(
     (id: string) => {
       setMenuOpen(false);
-      if (openPostSlug) {
+      if (!onHome) {
         navigate(`/#${id}`); // route() closes the post and scrolls
         return;
       }
       window.history.pushState(null, '', `#${id}`);
       scrollToSection(id);
     },
-    [openPostSlug],
+    [onHome],
   );
 
   const selectTopic = (t: string) => {
@@ -196,7 +233,13 @@ const GitProfile = ({ config }: { config: Config }) => {
     { id: 'cv', label: 'CV' },
   ].filter((n) => n.show !== false);
 
-  const openPost = openPostSlug ? findLocalPost(openPostSlug) : undefined;
+  const openPost = view.page === 'post' ? view.post : undefined;
+  const openPersonal = () => {
+    setMenuOpen(false);
+    navigate(PERSONAL_PATH);
+  };
+  const personalActive =
+    view.page === 'personal' || openPost?.section === 'personal';
 
   return (
     <ReaderProvider>
@@ -207,7 +250,7 @@ const GitProfile = ({ config }: { config: Config }) => {
               href="/"
               onClick={(e) => {
                 e.preventDefault();
-                if (openPostSlug) {
+                if (!onHome) {
                   navigate('/#about');
                 } else {
                   window.history.pushState(null, '', window.location.pathname);
@@ -230,11 +273,26 @@ const GitProfile = ({ config }: { config: Config }) => {
                     e.preventDefault();
                     goTo(n.id);
                   }}
-                  className={`nav-link ${!openPostSlug && activeSection === n.id ? 'nav-link-active' : ''}`}
+                  className={`nav-link ${onHome && activeSection === n.id ? 'nav-link-active' : ''}`}
                 >
                   {n.label}
                 </a>
               ))}
+              {/* set apart: a separate page, not a section of the research profile */}
+              <span
+                className="mx-2 h-4 border-l border-base-content/25"
+                aria-hidden
+              />
+              <a
+                href={PERSONAL_PATH}
+                onClick={(e) => {
+                  e.preventDefault();
+                  openPersonal();
+                }}
+                className={`nav-link italic font-serif ${personalActive ? 'nav-link-active' : ''}`}
+              >
+                Personal
+              </a>
             </nav>
 
             <div className="flex items-center gap-1">
@@ -286,6 +344,16 @@ const GitProfile = ({ config }: { config: Config }) => {
                   {n.label}
                 </a>
               ))}
+              <a
+                href={PERSONAL_PATH}
+                onClick={(e) => {
+                  e.preventDefault();
+                  openPersonal();
+                }}
+                className="mt-2 pt-3 border-t border-base-300 font-serif italic text-base-content/80 hover:text-primary"
+              >
+                Personal
+              </a>
             </nav>
           )}
         </header>
@@ -298,12 +366,22 @@ const GitProfile = ({ config }: { config: Config }) => {
               <Suspense fallback={<div className="min-h-[60vh]" />}>
                 <BlogPostView
                   post={openPost}
-                  onBack={() => navigate('/#blog')}
+                  onBack={() =>
+                    navigate(
+                      openPost.section === 'personal'
+                        ? `${PERSONAL_PATH}#notes`
+                        : '/#blog',
+                    )
+                  }
                   comments={cfg.comments}
                   theme={theme}
                 />
               </Suspense>
             </div>
+          ) : view.page === 'personal' ? (
+            <Suspense fallback={<div className="min-h-[60vh]" />}>
+              <Personal />
+            </Suspense>
           ) : (
             <>
               <Intro config={cfg} theme={theme} />
@@ -348,6 +426,17 @@ const GitProfile = ({ config }: { config: Config }) => {
                     </a>
                   ) : null}
                   <span className="mx-2 opacity-40">·</span>Zurich, Switzerland
+                  <span className="mx-2 opacity-40">·</span>
+                  <a
+                    href={PERSONAL_PATH}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openPersonal();
+                    }}
+                    className="link-underline"
+                  >
+                    Off the clock
+                  </a>
                 </p>
                 <p className="text-xs text-base-content/40 mt-4">
                   © {new Date().getFullYear()} Noah Mamié
@@ -365,7 +454,7 @@ const GitProfile = ({ config }: { config: Config }) => {
             </div>
           </div>
         </footer>
-        {!openPost && (
+        {onHome && (
           <FloatingReader
             vocabulary={[
               ...cfg.publications.flatMap((p) => p.topics || []),

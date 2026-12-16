@@ -7,7 +7,7 @@
  *
  * Uses only the public anon key from gitprofile.config.ts.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const config = readFileSync('gitprofile.config.ts', 'utf8');
 const pick = (name) =>
@@ -22,9 +22,17 @@ if (!url || !key) {
 
 const since = new Date(process.env.SINCE || Date.now() - 864e5);
 const siteUrl = (process.env.SITE_URL || '').replace(/\/+$/, '');
-const slugs = readdirSync('src/posts')
-  .filter((f) => f.endsWith('.md'))
-  .map((f) => f.replace(/\.md$/, ''));
+// thread keys: <slug> for research posts, personal/<slug> for personal posts
+const postFiles = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir)
+        .filter((f) => f.endsWith('.md') && !f.endsWith('.original.md'))
+        .map((f) => f.replace(/\.md$/, ''))
+    : [];
+const slugs = [
+  ...postFiles('src/posts'),
+  ...postFiles('src/posts/personal').map((s) => `personal/${s}`),
+];
 
 const getThread = async (slug) => {
   const res = await fetch(`${url}/rest/v1/rpc/get_thread`, {
@@ -80,7 +88,8 @@ for (const slug of slugs) {
   const fresh = comments.filter((c) => new Date(c.created_at) > since);
   if (!fresh.length) continue;
   total += fresh.length;
-  const link = siteUrl ? ` ([open](${siteUrl}/blog/${slug}/))` : '';
+  const path = slug.startsWith('personal/') ? slug : `blog/${slug}`;
+  const link = siteUrl ? ` ([open](${siteUrl}/${path}/))` : '';
   sections.push(
     `## ${slug}${link}\n\n` +
       fresh

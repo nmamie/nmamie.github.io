@@ -6,6 +6,7 @@
  * - sitemap.xml with the build date
  * - a page per native blog post at /blog/<slug>/ with its own title, description, link
  *   preview, JSON-LD and readable article HTML (the app opens the post from that path)
+ * - the personal page at /personal/ and its posts at /personal/<slug>/, built the same way
  * Content comes from gitprofile.config.ts; the bio mirrors src/components/site/intro.tsx.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -13,8 +14,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import CONFIG from './gitprofile.config';
-import { buildPosts, postPath, type LocalPost } from './src/utils/post-meta';
+import {
+  buildPosts,
+  postPath,
+  type LocalPost,
+  type PostSection,
+} from './src/utils/post-meta';
 import { renderPost } from './src/utils/post-render';
+import { racketlon } from './src/personal/racketlon';
 
 export const SITE = 'https://xn--mami-epa.ch';
 
@@ -181,14 +188,23 @@ ${p.tldr ? `<p>${esc(p.tldr)}</p>` : ''}</li>`,
 /* ---------- native blog posts ---------- */
 
 const POSTS_DIR = fileURLToPath(new URL('./src/posts', import.meta.url));
-const posts = (): LocalPost[] =>
+const readPosts = (dir: string, section: PostSection): LocalPost[] =>
   buildPosts(
     Object.fromEntries(
-      readdirSync(POSTS_DIR)
+      readdirSync(dir)
         .filter((f) => f.endsWith('.md'))
-        .map((f) => [f, readFileSync(join(POSTS_DIR, f), 'utf8')]),
+        .map((f) => [f, readFileSync(join(dir, f), 'utf8')]),
     ),
+    section,
   );
+/** research posts and personal posts */
+const posts = (): LocalPost[] => [
+  ...readPosts(POSTS_DIR, 'blog'),
+  ...readPosts(join(POSTS_DIR, 'personal'), 'personal'),
+];
+const PROFILE_MD = fileURLToPath(
+  new URL('./src/personal/profile.md', import.meta.url),
+);
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const absolute = (u: string) =>
   /^https?:/.test(u) ? u : `${SITE}${u.startsWith('/') ? '' : '/'}${u}`;
@@ -214,7 +230,11 @@ const postJsonLd = (p: LocalPost, url: string, image: string) => {
   const keep = graph.filter(
     (n) => n['@type'] === 'WebSite' || n['@type'] === 'Person',
   );
-  const tags = p.categories.filter((c) => c !== 'Blog');
+  const tags = p.categories.filter((c) => c !== 'Blog' && c !== 'Personal');
+  const parent =
+    p.section === 'personal'
+      ? { name: 'Personal', item: `${SITE}/personal/` }
+      : { name: 'Writing', item: `${SITE}/#blog` };
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -241,12 +261,7 @@ const postJsonLd = (p: LocalPost, url: string, image: string) => {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: NAME, item: `${SITE}/` },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Writing',
-            item: `${SITE}/#blog`,
-          },
+          { '@type': 'ListItem', position: 2, ...parent },
           { '@type': 'ListItem', position: 3, name: p.title, item: url },
         ],
       },
@@ -254,38 +269,73 @@ const postJsonLd = (p: LocalPost, url: string, image: string) => {
   };
 };
 
-/** The built index.html, re-labelled for one post: crawlers and link previews see the post. */
-const postPage = (indexHtml: string, p: LocalPost) => {
-  const url = `${SITE}${postPath(p.slug)}`;
-  const title = `${p.title} | ${NAME}`;
-  const image = absolute(p.thumbnail || CONFIG.seo.imageURL);
-  const tags = p.categories.filter((c) => c !== 'Blog');
-  const { html: body } = renderPost(p.body);
-
+/** The built index.html with its own title, canonical URL, JSON-LD and preview metadata. */
+const relabel = (
+  indexHtml: string,
+  page: {
+    url: string;
+    title: string;
+    heading: string;
+    description: string;
+    image: string;
+    type: string;
+    ld: unknown;
+  },
+) => {
   let html = indexHtml
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
-    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${url}$2`)
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(page.title)}</title>`)
+    .replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${page.url}$2`)
     .replace(
       /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script type="application/ld+json">${JSON.stringify(postJsonLd(p, url, image)).replace(/</g, '\\u003c')}</script>`,
+      `<script type="application/ld+json">${JSON.stringify(page.ld).replace(/</g, '\\u003c')}</script>`,
     );
   for (const [key, value] of [
-    ['description', p.description],
-    ['name', title],
-    ['image', image],
-    ['og:type', 'article'],
-    ['og:url', url],
-    ['og:title', p.title],
-    ['og:description', p.description],
-    ['og:image', image],
-    ['og:image:secure_url', image],
-    ['og:image:alt', p.title],
+    ['description', page.description],
+    ['name', page.title],
+    ['image', page.image],
+    ['og:type', page.type],
+    ['og:url', page.url],
+    ['og:title', page.heading],
+    ['og:description', page.description],
+    ['og:image', page.image],
+    ['og:image:secure_url', page.image],
+    ['og:image:alt', page.heading],
     ['twitter:card', 'summary_large_image'],
-    ['twitter:title', p.title],
-    ['twitter:description', p.description],
-    ['twitter:image', image],
+    ['twitter:title', page.heading],
+    ['twitter:description', page.description],
+    ['twitter:image', page.image],
   ])
     html = setMeta(html, key, value);
+  return html;
+};
+
+/** Replace the crawlable HTML inside #root. */
+const withRoot = (html: string, content: string) => {
+  if (!/<div id="root"><div id="prerender"/.test(html))
+    throw new Error('seo: #root not found in index.html');
+  return html.replace(
+    /<div id="root">[\s\S]*<\/div>(?=\s*<\/body>)/,
+    `<div id="root">${content}</div>`,
+  );
+};
+
+/** The built index.html, re-labelled for one post: crawlers and link previews see the post. */
+const postPage = (indexHtml: string, p: LocalPost) => {
+  const url = `${SITE}${postPath(p.slug, p.section)}`;
+  const title = `${p.title} | ${NAME}`;
+  const image = absolute(p.thumbnail || CONFIG.seo.imageURL);
+  const tags = p.categories.filter((c) => c !== 'Blog' && c !== 'Personal');
+  const { html: body } = renderPost(p.body);
+
+  let html = relabel(indexHtml, {
+    url,
+    title,
+    heading: p.title,
+    description: p.description,
+    image,
+    type: 'article',
+    ld: postJsonLd(p, url, image),
+  });
   for (const key of [
     'profile:first_name',
     'profile:last_name',
@@ -303,18 +353,72 @@ const postPage = (indexHtml: string, p: LocalPost) => {
   );
 
   const article = `<div id="prerender" style="max-width:42rem;margin:0 auto;padding:3rem 1.25rem;font-family:Georgia,serif;line-height:1.6">
-<nav><a href="/">${NAME}</a> · <a href="/#blog">Writing</a></nav>
+<nav><a href="/">${NAME}</a> · ${p.section === 'personal' ? '<a href="/personal/">Personal</a>' : '<a href="/#blog">Writing</a>'}</nav>
 <article>
 <h1>${esc(p.title)}</h1>
 <p><time datetime="${isoDate(p.publishedAt)}">${esc(p.publishedAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))}</time> · ${NAME}${p.dateline ? ` · ${esc(p.dateline)}` : ''}</p>
 ${body}
 </article>
 </div>`;
-  if (!/<div id="root"><div id="prerender"/.test(html))
-    throw new Error('seo: #root not found in index.html');
-  return html.replace(
-    /<div id="root">[\s\S]*<\/div>(?=\s*<\/body>)/,
-    `<div id="root">${article}</div>`,
+  return withRoot(html, article);
+};
+
+/* ---------- personal page ---------- */
+
+const PERSONAL_DESCRIPTION =
+  'Noah Mamié outside research: Swiss racketlon champion 2023 and national team player (table tennis, badminton, squash and tennis in one match), and personal posts.';
+
+/** /personal/: the profile, the racketlon section and the list of personal posts. */
+const personalPage = (indexHtml: string) => {
+  const url = `${SITE}/personal/`;
+  const title = `Off the Clock | ${NAME}`;
+  const image = absolute(racketlon.me.portrait.src);
+  const list = posts().filter((p) => p.section === 'personal');
+  const graph = jsonLd()['@graph'] as Array<Record<string, unknown>>;
+  const ld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      ...graph.filter(
+        (n) => n['@type'] === 'WebSite' || n['@type'] === 'Person',
+      ),
+      {
+        '@type': 'AboutPage',
+        '@id': `${url}#page`,
+        url,
+        name: title,
+        description: PERSONAL_DESCRIPTION,
+        isPartOf: { '@id': `${SITE}/#website` },
+        about: { '@id': `${SITE}/#person` },
+      },
+    ],
+  };
+  const { me, sports, rules, federation, links } = racketlon;
+  const content = `<div id="prerender" style="max-width:56rem;margin:0 auto;padding:3rem 1.25rem;font-family:Georgia,serif;line-height:1.6">
+<nav><a href="/">${NAME}</a> · Personal</nav>
+<h1>Off the Clock</h1>
+${renderPost(readFileSync(PROFILE_MD, 'utf8')).html}
+<section><h2>Racketlon</h2>
+<ol>${sports.map((s) => `<li><strong>${esc(s.name)}</strong>: ${esc(s.note)}</li>`).join('')}</ol>
+<ul>${rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+${me.story ? `<p>${esc(me.story)}</p>` : ''}
+${me.facts.length ? `<dl>${me.facts.map((f) => `<dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd>`).join('')}</dl>` : ''}
+${me.highlights.length ? `<h3>Results</h3><ul>${me.highlights.map((h) => `<li>${esc(h.date)}: ${esc(h.title)}</li>`).join('')}</ul>` : ''}
+<h3>Racketlon in Switzerland</h3><ul>${federation.map((f) => `<li>${esc(f.year)}: ${esc(f.text)}</li>`).join('')}</ul>
+<p>${links.map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join(' · ')}</p>
+</section>
+${list.length ? `<section><h2>Notes</h2><ul>${list.map((p) => `<li><a href="${postPath(p.slug, p.section)}">${esc(p.title)}</a>: ${esc(p.description)}</li>`).join('')}</ul></section>` : ''}
+</div>`;
+  return withRoot(
+    relabel(indexHtml, {
+      url,
+      title,
+      heading: 'Off the Clock',
+      description: PERSONAL_DESCRIPTION,
+      image,
+      type: 'website',
+      ld,
+    }),
+    content,
   );
 };
 
@@ -336,8 +440,9 @@ const sitemap = () => {
           },
         ]
       : []),
+    { loc: `${SITE}/personal/`, priority: '0.6', changefreq: 'monthly' },
     ...posts().map((p) => ({
-      loc: `${SITE}${postPath(p.slug)}`,
+      loc: `${SITE}${postPath(p.slug, p.section)}`,
       priority: '0.8',
       changefreq: 'monthly',
       lastmod: isoDate(p.publishedAt),
@@ -381,8 +486,13 @@ export const seoPlugin = (): Plugin => ({
   writeBundle(options) {
     const outDir = options.dir!;
     const indexHtml = readFileSync(join(outDir, 'index.html'), 'utf8');
+    mkdirSync(join(outDir, 'personal'), { recursive: true });
+    writeFileSync(
+      join(outDir, 'personal', 'index.html'),
+      personalPage(indexHtml),
+    );
     for (const p of posts()) {
-      const dir = join(outDir, 'blog', p.slug);
+      const dir = join(outDir, p.section, p.slug);
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'index.html'), postPage(indexHtml, p));
     }

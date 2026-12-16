@@ -10,7 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import { PiArrowLeft } from 'react-icons/pi';
-import { LocalPost, localPosts } from '../../utils/local-posts';
+import { LocalPost, localPosts, personalPosts } from '../../utils/local-posts';
 import { RenderedPost, renderPost } from '../../utils/post-render';
 import { SanitizedComments } from '../../interfaces/sanitized-config';
 import { useThread } from '../../utils/comments-api';
@@ -20,7 +20,19 @@ import { liquid } from '../../utils/reader';
 import FormatsFigure from './formats-figure';
 
 const AUTHOR = 'Noah Mamié';
-const MASTHEAD = 'The Mamié Dispatch';
+/** Masthead and back label per blog: the research writing and the personal page. */
+const EDITIONS = {
+  blog: {
+    masthead: 'The Mamié Dispatch',
+    back: 'All posts',
+    posts: localPosts,
+  },
+  personal: {
+    masthead: 'Off the Clock',
+    back: 'Personal',
+    posts: personalPosts,
+  },
+};
 
 /** Tracks which section heading the reader is currently in. */
 const useActiveHeading = (ids: string[]) => {
@@ -192,15 +204,16 @@ const BlogPostView = ({
     };
   }, [post.title]);
 
-  const tags = post.categories.filter((c) => c !== 'Blog');
+  const tags = post.categories.filter((c) => c !== 'Blog' && c !== 'Personal');
   const active = useActiveHeading(post.headings.map((h) => h.id));
   const showToc = post.headings.length >= 2;
   const bodyRef = useRef<HTMLDivElement>(null);
   const progress = useReadingProgress(bodyRef);
-  const thread = useThread(post.slug, comments);
+  const edition = EDITIONS[post.section];
+  const thread = useThread(post.threadKey, comments);
   const commentCount = thread.enabled ? thread.comments.length : null;
   const issue =
-    [...localPosts].reverse().findIndex((p) => p.slug === post.slug) + 1;
+    [...edition.posts].reverse().findIndex((p) => p.slug === post.slug) + 1;
   const activeIndex = post.headings.findIndex((h) => h.id === active);
 
   const [view, setView] = useState<ProvenanceView>('published');
@@ -242,10 +255,10 @@ const BlogPostView = ({
           onClick={onBack}
           className="justify-self-start inline-flex items-center gap-1.5 hover:text-primary transition-colors"
         >
-          <PiArrowLeft /> All posts
+          <PiArrowLeft /> {edition.back}
         </button>
         <span className="hidden sm:inline">
-          {MASTHEAD}
+          {edition.masthead}
           {issue > 0 && <> · No. {String(issue).padStart(2, '0')}</>}
         </span>
         <span className="justify-self-end hidden sm:inline">
@@ -406,14 +419,14 @@ const BlogPostView = ({
                 ))}
               </div>
               <button type="button" onClick={onBack} className="btn-pill">
-                <PiArrowLeft /> All posts
+                <PiArrowLeft /> {edition.back}
               </button>
             </div>
           </footer>
 
           {comments.display && (
             <BlogComments
-              slug={post.slug}
+              slug={post.threadKey}
               comments={comments}
               theme={theme}
               thread={thread}
