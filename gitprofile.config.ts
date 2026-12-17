@@ -206,9 +206,8 @@ const CONFIG = {
   certifications: [
     {
       name: 'Bloomberg Market Concepts',
-      body: 'Bloomberg',
+      body: 'Bloomberg (Credential ID 160629711743)',
       year: 'Jan 2021',
-      link: 'Credential ID 160629711743',
     },
     {
       name: 'Harvard CS50',
