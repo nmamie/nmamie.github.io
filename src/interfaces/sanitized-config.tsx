@@ -24,6 +24,7 @@ export interface SanitizedExternalProject {
   description?: string;
   imageUrl?: string;
   videoUrl?: string;
+  clip?: string;
   link: string;
   tags?: string[];
   platforms?: string[];
@@ -112,6 +113,8 @@ export interface SanitizedPublication {
   tldr?: string;
   topics?: string[];
   codeUrl?: string;
+  /** interactive page on this site, e.g. /research/user-profiles/ */
+  demoUrl?: string;
   slidesUrl?: string;
   authorLinks?: { [name: string]: string };
   journalStatus?: string;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { HiOutlineCheck, HiOutlineClipboardDocument } from 'react-icons/hi2';
 import { SanitizedPublication } from '../../interfaces/sanitized-config';
 import { useLiveCitations } from '../../utils/useLiveCitations';
+import { navigateOnClick } from '../../utils/navigate';
 import Section, { ExtLink } from './section';
 import { flow, Ranked, useRanked, useReader } from '../../utils/reader';
 import { FilterNote, RankNote } from './reader-bar';
@@ -144,6 +145,15 @@ const PublicationItem = ({
                 <ExtLink href={pub.codeUrl} className={linkCls}>
                   Code
                 </ExtLink>
+              )}
+              {pub.demoUrl && (
+                <a
+                  href={pub.demoUrl}
+                  onClick={navigateOnClick(pub.demoUrl)}
+                  className={`${linkCls} text-primary`}
+                >
+                  Interactive
+                </a>
               )}
               {pub.slidesUrl && (
                 <ExtLink href={pub.slidesUrl} className={linkCls}>

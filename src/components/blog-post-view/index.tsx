@@ -1,5 +1,4 @@
 import {
-  MouseEvent,
   ReactElement,
   RefObject,
   useEffect,
@@ -17,6 +16,12 @@ import { useThread } from '../../utils/comments-api';
 import BlogComments from '../blog-comments';
 import ReactionBar from '../blog-comments/reactions';
 import { liquid } from '../../utils/reader';
+import {
+  jumpTo,
+  useActiveHeading,
+  useDrawnRules,
+  useReadingProgress,
+} from '../../utils/reading';
 import FormatsFigure from './formats-figure';
 
 const AUTHOR = 'Noah Mamié';
@@ -32,61 +37,6 @@ const EDITIONS = {
     back: 'Personal',
     posts: personalPosts,
   },
-};
-
-/** Tracks which section heading the reader is currently in. */
-const useActiveHeading = (ids: string[]) => {
-  const [active, setActive] = useState<string | null>(ids[0] ?? null);
-
-  useEffect(() => {
-    if (!ids.length) return;
-    const els = ids
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => !!el);
-
-    const onScroll = () => {
-      const offset = 120;
-      let current = els[0]?.id ?? null;
-      for (const el of els) {
-        if (el.getBoundingClientRect().top - offset <= 0) current = el.id;
-      }
-      setActive(current);
-    };
-
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, [ids]);
-
-  return active;
-};
-
-/** 0..1 progress through the article body. */
-const useReadingProgress = (ref: RefObject<HTMLElement | null>) => {
-  const [progress, setProgress] = useState(0);
-  useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const el = ref.current;
-      if (!el) return;
-      const { top, height } = el.getBoundingClientRect();
-      const total = height - window.innerHeight * 0.6;
-      setProgress(Math.min(1, Math.max(0, -top / Math.max(total, 1))));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-    };
-  }, [ref]);
-  return progress;
 };
 
 type ProvenanceView = 'published' | 'edits' | 'draft';
@@ -138,25 +88,6 @@ const ProvenanceBar = ({
       </p>
     </div>
   );
-};
-
-/** Section rules draw in as the reader reaches them. */
-const useDrawnRules = (ref: RefObject<HTMLElement | null>, html: string) => {
-  useEffect(() => {
-    const root = ref.current;
-    if (!root || !('IntersectionObserver' in window)) return;
-    const io = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (!e.isIntersecting) return;
-          e.target.classList.add('is-drawn');
-          io.unobserve(e.target);
-        }),
-      { rootMargin: '0px 0px -12% 0px' },
-    );
-    root.querySelectorAll('h2').forEach((h) => io.observe(h));
-    return () => io.disconnect();
-  }, [ref, html]);
 };
 
 /** Interactive figures embedded in the markdown as <div data-widget="...">. */
@@ -229,16 +160,6 @@ const BlogPostView = ({
   const inner = useMemo(() => ({ __html: html }), [html]);
   useDrawnRules(bodyRef, html);
   const widgets = useWidgets(bodyRef, html);
-
-  const jumpTo = (id: string) => (e: MouseEvent) => {
-    e.preventDefault();
-    const el = document.getElementById(id);
-    if (!el) return;
-    window.scrollTo({
-      top: el.getBoundingClientRect().top + window.scrollY - 88,
-      behavior: 'smooth',
-    });
-  };
 
   return (
     <article className="post">

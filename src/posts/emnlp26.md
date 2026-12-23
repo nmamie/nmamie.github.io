@@ -25,6 +25,7 @@ We presented a poster[^blackbox] on using natural language user profiles to make
   <p class="resources-label">Read more</p>
   <ul>
     <li><a href="https://aclanthology.org/2026.blackboxnlp-1.74/" target="_blank" rel="noopener"><span>Paper</span> ACL Anthology · BlackboxNLP 2026</a></li>
+    <li><a href="/research/user-profiles/"><span>Try it</span> Interactive page: edit a profile, see what the model does</a></li>
     <li><a href="https://github.com/nmamie/transparent_user_profiles" target="_blank" rel="noopener"><span>Code</span> github.com/nmamie/transparent_user_profiles</a></li>
     <li><a href="/papers/EMNLP_BlackBox_Poster_UZH.pdf" target="_blank" rel="noopener"><span>Poster</span> PDF, full resolution</a></li>
   </ul>

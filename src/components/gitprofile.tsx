@@ -22,6 +22,7 @@ import {
   findPersonalPost,
   postPath,
 } from '../utils/local-posts';
+import { USER_PROFILES_PATH } from '../research/user-profiles';
 import { NAVIGATE_EVENT, navigate } from '../utils/navigate';
 import { useArticles } from '../utils/useArticles';
 import Intro from './site/intro';
@@ -46,10 +47,11 @@ const postSlugFromUrl = () => {
   return slug && findLocalPost(slug) ? slug : null;
 };
 
-/** What the URL shows: the research home page, the personal page, or a post of either. */
+/** What the URL shows: the research home page, the personal page, a paper's interactive page, or a post. */
 type View =
   | { page: 'home' }
   | { page: 'personal' }
+  | { page: 'user-profiles' }
   | { page: 'post'; post: LocalPost };
 
 const PERSONAL_PATH = '/personal/';
@@ -61,6 +63,8 @@ const viewFromUrl = (): View => {
     const post = slug ? findPersonalPost(slug) : undefined;
     return post ? { page: 'post', post } : { page: 'personal' };
   }
+  if (`${path.replace(/\/$/, '')}/` === USER_PROFILES_PATH)
+    return { page: 'user-profiles' };
   const slug = postSlugFromUrl();
   const post = slug ? findLocalPost(slug) : undefined;
   return post ? { page: 'post', post } : { page: 'home' };
@@ -69,6 +73,7 @@ const viewFromUrl = (): View => {
 // The post view (Markdown renderer, comments) and the personal page load only when opened.
 const BlogPostView = lazy(() => import('./blog-post-view'));
 const Personal = lazy(() => import('./personal'));
+const UserProfiles = lazy(() => import('./user-profiles'));
 
 const scrollToSection = (id: string, smooth = true) => {
   const el = document.getElementById(id);
@@ -264,7 +269,7 @@ const GitProfile = ({ config }: { config: Config }) => {
               <LogoMark className="w-9 h-9" />
             </a>
 
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center gap-1">
               {nav.map((n) => (
                 <a
                   key={n.id}
@@ -316,7 +321,7 @@ const GitProfile = ({ config }: { config: Config }) => {
               <button
                 type="button"
                 onClick={() => setMenuOpen(!menuOpen)}
-                className="icon-link md:hidden"
+                className="icon-link lg:hidden"
                 aria-label="Toggle menu"
                 aria-expanded={menuOpen}
               >
@@ -330,7 +335,7 @@ const GitProfile = ({ config }: { config: Config }) => {
           </div>
 
           {menuOpen && (
-            <nav className="md:hidden border-t border-base-300 px-5 py-3 flex flex-col">
+            <nav className="lg:hidden absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-y border-base-300 bg-base-100 px-5 sm:px-8 py-3 flex flex-col">
               {nav.map((n) => (
                 <a
                   key={n.id}
@@ -359,7 +364,7 @@ const GitProfile = ({ config }: { config: Config }) => {
         </header>
 
         <main
-          className={`${openPost ? 'max-w-6xl' : 'max-w-4xl'} mx-auto px-5 sm:px-8`}
+          className={`${openPost || view.page === 'user-profiles' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto px-5 sm:px-8`}
         >
           {openPost ? (
             <div className="py-10">
@@ -381,6 +386,10 @@ const GitProfile = ({ config }: { config: Config }) => {
           ) : view.page === 'personal' ? (
             <Suspense fallback={<div className="min-h-[60vh]" />}>
               <Personal />
+            </Suspense>
+          ) : view.page === 'user-profiles' ? (
+            <Suspense fallback={<div className="min-h-[60vh]" />}>
+              <UserProfiles />
             </Suspense>
           ) : (
             <>

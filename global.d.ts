@@ -81,6 +81,8 @@ interface ExternalProjects {
     imageUrl?: string;
     /** Short muted looping clip shown instead of the image (e.g. /vid/demo.mp4) */
     videoUrl?: string;
+    /** Live animation shown instead of the image; names are in src/components/site/projects.tsx */
+    clip?: string;
     link: string;
     tags?: string[];
     platforms?: string[];
@@ -275,6 +277,8 @@ interface Publication {
   tldr?: string;
   topics?: string[];
   codeUrl?: string;
+  /** interactive page on this site, e.g. /research/user-profiles/ */
+  demoUrl?: string;
   slidesUrl?: string;
   authorLinks?: { [name: string]: string };
   journalStatus?: string;

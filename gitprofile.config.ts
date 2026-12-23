@@ -47,6 +47,20 @@ const CONFIG = {
           ],
         },
         {
+          title: 'Edit the Profile — Interactive Paper',
+          link: '/research/user-profiles/',
+          description:
+            'Rewrite what a recommender believes about you and see whether it listens. An interactive companion to our BlackboxNLP 2026 paper: the model’s picture of the reader moves, but the ranking hardly does.',
+          clip: 'user-profiles',
+          platforms: ['Interactive Page', 'BlackboxNLP 2026'],
+          tags: [
+            'Recommender Systems',
+            'User Profiles',
+            'Interpretability',
+            'Activation Steering',
+          ],
+        },
+        {
           title: 'Voting Booklet Bias Monitor',
           link: 'https://github.com/ZurichNLP/voting-booklet-bias',
           description:
@@ -275,8 +289,9 @@ const CONFIG = {
         'https://scholar.google.com/citations?view_op=view_citation&hl=de&user=JhXjm_sAAAAJ&citation_for_view=JhXjm_sAAAAJ:Tyk-4Ss8FVUC',
       citations: 0,
       selected: true,
-      tldr: 'Natural-language user profiles enable people to interact with and customize recommendations by providing them with a description of their preferences that enables direct intervention and meaningful steering of the recommender system.',
+      tldr: 'Natural-language user profiles make a recommender readable, but not yet steerable: editing a profile shifts all predicted ratings by about the same amount and barely changes the ranking, which we trace to the rating-based training objective.',
       codeUrl: 'https://github.com/nmamie/transparent_user_profiles',
+      demoUrl: '/research/user-profiles/',
       topics: ['Recommender Systems', 'Interpretability'],
       description:
         "In this reproducibility study, we investigate the transparency and scrutability of recommender systems enhanced by incorporating generated natural-language user profiles that represent user preferences. The original paper explores the synthesis of user profiles from raw user-generated review text across domains such as movies and accommodations (Amazon Movies & TV, TripAdvisor). Crucially, these natural-language user profiles enable direct user interaction and intervention, allowing users to customize recommendations by correcting misattributed preferences or addressing cold-start settings. We successfully reproduce the core findings of the original study. Additionally, we extend the evaluation by conducting systematic context ablation experiments, multi-seed stability across five distinct random seeds to establish statistical reliability, and a mechanistic interpretability analysis using the nnsight framework to probe internal model representations under counterfactual profile perturbations. Our findings verify the original paper's claim that User Profile Recommendation (UPR) achieves competitive performance under its test-set reranking protocol and makes recommendations more transparent. Perturbing the natural-language profiles does change predictions, but it shifts predicted ratings uniformly across genres with no detectable genre-selective effect, leaving rankings unchanged even under direct activation steering. We trace this back to the rating-regression objective rather than the profile interface, with ranking-objective models clearly exceeding in this task.",

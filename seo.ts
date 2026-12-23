@@ -7,6 +7,7 @@
  * - a page per native blog post at /blog/<slug>/ with its own title, description, link
  *   preview, JSON-LD and readable article HTML (the app opens the post from that path)
  * - the personal page at /personal/ and its posts at /personal/<slug>/, built the same way
+ * - the interactive paper page at /research/user-profiles/
  * Content comes from gitprofile.config.ts; the bio mirrors src/components/site/intro.tsx.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -22,6 +23,13 @@ import {
 } from './src/utils/post-meta';
 import { renderPost } from './src/utils/post-render';
 import { racketlon } from './src/personal/racketlon';
+import {
+  USER_PROFILES_PATH,
+  example,
+  page as userProfiles,
+  rankers,
+  states,
+} from './src/research/user-profiles';
 
 export const SITE = 'https://xn--mami-epa.ch';
 
@@ -422,6 +430,67 @@ ${list.length ? `<section><h2>Notes</h2><ul>${list.map((p) => `<li><a href="${po
   );
 };
 
+/* ---------- interactive paper page ---------- */
+
+/** /research/user-profiles/: the findings as text; the figures need JavaScript. */
+const userProfilesPage = (indexHtml: string) => {
+  const url = `${SITE}${USER_PROFILES_PATH}`;
+  const title = `${userProfiles.title} | ${NAME}`;
+  const image = `${SITE}/img/user-profiles-preview.png`;
+  const pub = CONFIG.publications.find((p) => p.demoUrl === USER_PROFILES_PATH);
+  const graph = jsonLd()['@graph'] as Array<Record<string, unknown>>;
+  const ld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      ...graph.filter(
+        (n) =>
+          n['@type'] === 'WebSite' ||
+          n['@type'] === 'Person' ||
+          (pub && n.name === pub.title),
+      ),
+      {
+        '@type': 'WebPage',
+        '@id': `${url}#page`,
+        url,
+        name: title,
+        description: userProfiles.description,
+        isPartOf: { '@id': `${SITE}/#website` },
+        author: { '@id': `${SITE}/#person` },
+        about: { '@type': 'ScholarlyArticle', url: userProfiles.paper },
+      },
+    ],
+  };
+  const content = `<div id="prerender" style="max-width:56rem;margin:0 auto;padding:3rem 1.25rem;font-family:Georgia,serif;line-height:1.6">
+<nav><a href="/">${NAME}</a> · <a href="/#publications">Publications</a></nav>
+<h1>${esc(userProfiles.title)}</h1>
+<p><em>${esc(userProfiles.dek)}</em></p>
+<p>${esc(userProfiles.finding)}</p>
+<h2>A generated profile</h2><blockquote>${esc(example.profile.map((p) => p.text).join(''))}</blockquote>
+<h2>Average place of crime films among 330, by profile</h2>
+<ul>${states.map((s) => `<li>${esc(s.text.map(([t]) => t).join(''))} ${s.rank.crime.toFixed(1)}</li>`).join('')}</ul>
+<h2>Share of 99 unseen films ranked below one the reader chose</h2>
+<ul>${rankers.map((r) => `<li>${esc(r.name)}: ${(r.percentile * 100).toFixed(1)}%</li>`).join('')}</ul>
+<p><a href="${esc(userProfiles.paper)}">Paper</a> · <a href="${esc(userProfiles.code)}">Code</a> · <a href="${esc(userProfiles.poster)}">Poster</a></p>
+</div>`;
+  let html = relabel(indexHtml, {
+    url,
+    title,
+    heading: userProfiles.title,
+    description: userProfiles.description,
+    image,
+    type: 'article',
+    ld,
+  });
+  for (const key of [
+    'profile:first_name',
+    'profile:last_name',
+    'og:image:width',
+    'og:image:height',
+  ])
+    html = dropMeta(html, key);
+  return withRoot(html, content);
+};
+
 const sitemap = () => {
   const today = new Date().toISOString().slice(0, 10);
   const urls: {
@@ -441,6 +510,11 @@ const sitemap = () => {
         ]
       : []),
     { loc: `${SITE}/personal/`, priority: '0.6', changefreq: 'monthly' },
+    {
+      loc: `${SITE}${USER_PROFILES_PATH}`,
+      priority: '0.8',
+      changefreq: 'monthly',
+    },
     ...posts().map((p) => ({
       loc: `${SITE}${postPath(p.slug, p.section)}`,
       priority: '0.8',
@@ -491,6 +565,9 @@ export const seoPlugin = (): Plugin => ({
       join(outDir, 'personal', 'index.html'),
       personalPage(indexHtml),
     );
+    const demoDir = join(outDir, USER_PROFILES_PATH);
+    mkdirSync(demoDir, { recursive: true });
+    writeFileSync(join(demoDir, 'index.html'), userProfilesPage(indexHtml));
     for (const p of posts()) {
       const dir = join(outDir, p.section, p.slug);
       mkdirSync(dir, { recursive: true });

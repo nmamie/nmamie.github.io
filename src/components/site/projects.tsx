@@ -1,12 +1,50 @@
-import { useState } from 'react';
+import { ReactNode, Suspense, lazy, useState } from 'react';
 import { SanitizedExternalProject } from '../../interfaces/sanitized-config';
 import SwarmCard from '../swarm-card';
 import Section, { ExtLink } from './section';
 import { flow, useRanked, useReader } from '../../utils/reader';
 import { FilterNote, RankNote } from './reader-bar';
+import { navigateOnClick } from '../../utils/navigate';
+
+/** Live clips for project cards, by the `clip` name in the config. */
+const ProfileClip = lazy(() => import('../user-profiles/clip'));
+const CLIPS: Record<string, ReactNode> = {
+  'user-profiles': <ProfileClip />,
+};
 
 const projectText = (p: SanitizedExternalProject) =>
   [p.title, p.description, ...(p.tags || [])].join(' ');
+
+const isInternal = (href: string) => href.startsWith('/');
+
+/** Pages of this site open in place; everything else in a new tab. */
+const ProjectLink = ({
+  href,
+  onOpen,
+  children,
+  ...rest
+}: {
+  href: string;
+  onOpen: () => void;
+  children: ReactNode;
+  className?: string;
+}) =>
+  isInternal(href) ? (
+    <a
+      href={href}
+      onClick={(e) => {
+        onOpen();
+        navigateOnClick(href)(e);
+      }}
+      {...rest}
+    >
+      {children}
+    </a>
+  ) : (
+    <ExtLink href={href} onClick={onOpen} {...rest}>
+      {children}
+    </ExtLink>
+  );
 
 const Projects = ({ projects }: { projects: SanitizedExternalProject[] }) => {
   const { depth, note } = useReader();
@@ -22,10 +60,10 @@ const Projects = ({ projects }: { projects: SanitizedExternalProject[] }) => {
       />
       <div className="grid sm:grid-cols-2 gap-5">
         {ranked.list.map(({ item: p, reason, kind }) => (
-          <ExtLink
+          <ProjectLink
             key={p.title}
             href={p.link}
-            onClick={() => note(projectText(p), p.tags)}
+            onOpen={() => note(projectText(p), p.tags)}
             {...flow('proj', p.title)}
             className={`hover-card group block ${headline ? 'p-3' : 'p-3 pb-5'}`}
           >
@@ -34,7 +72,11 @@ const Projects = ({ projects }: { projects: SanitizedExternalProject[] }) => {
                 <RankNote kind={kind} reason={reason} />
               </p>
             )}
-            {headline ? null : p.videoUrl ? (
+            {headline ? null : p.clip && CLIPS[p.clip] ? (
+              <div className="h-[13.4rem] overflow-hidden">
+                <Suspense fallback={null}>{CLIPS[p.clip]}</Suspense>
+              </div>
+            ) : p.videoUrl ? (
               <div className="aspect-[16/9] overflow-hidden bg-black">
                 <video
                   src={p.videoUrl}
@@ -63,7 +105,9 @@ const Projects = ({ projects }: { projects: SanitizedExternalProject[] }) => {
               className={`${headline ? 'mt-0' : 'mt-4'} px-2 font-serif text-lg font-medium leading-snug text-base-content group-hover:text-primary transition-colors`}
             >
               {p.title}{' '}
-              <span className="opacity-40 group-hover:opacity-100">↗</span>
+              <span className="opacity-40 group-hover:opacity-100">
+                {isInternal(p.link) ? '→' : '↗'}
+              </span>
             </h3>
             {!headline && (
               <p
@@ -80,7 +124,7 @@ const Projects = ({ projects }: { projects: SanitizedExternalProject[] }) => {
             {depth === 'full' && p.tags && p.tags.length > 0 && (
               <p className="px-2 meta mt-1">{p.tags.join(' / ')}</p>
             )}
-          </ExtLink>
+          </ProjectLink>
         ))}
       </div>
 

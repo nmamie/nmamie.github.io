@@ -139,6 +139,7 @@ export const getSanitizedConfig = (
             tldr: item.tldr || '',
             topics: item.topics || [],
             codeUrl: item.codeUrl || '',
+            demoUrl: item.demoUrl || '',
             slidesUrl: item.slidesUrl || '',
             authorLinks: item.authorLinks || {},
             journalStatus: item.journalStatus || '',

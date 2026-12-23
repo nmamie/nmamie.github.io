@@ -40,6 +40,7 @@ npm run build
 | Papers, news, talks, projects, CV, links | [`gitprofile.config.ts`](gitprofile.config.ts) |
 | Paper figures and images | `public/img/` |
 | Blog posts written on this site | `src/posts/<slug>.md` (see below) |
+| Interactive page for the user-profiles paper (`/research/user-profiles/`) | [`src/research/user-profiles.ts`](src/research/user-profiles.ts) (texts, numbers), [`src/components/user-profiles/`](src/components/user-profiles/index.tsx) |
 | Bio and research areas | [`src/components/site/intro.tsx`](src/components/site/intro.tsx), [`research-overview.tsx`](src/components/site/research-overview.tsx) |
 | Search-engine text (title, description, static bio, structured data, sitemap) | `seo` block in the config, [`seo.ts`](seo.ts) (keep its bio in sync with the intro) |
 
